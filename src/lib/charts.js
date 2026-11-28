@@ -236,20 +236,64 @@ function drawIncaKnots(gCord, cx, drift, mainY, len, val, fillHex, outlineHex, s
   return dec;
 }
 
-export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null } = {}) {
+function fmtEstadoValor(e) {
+  if (e === "suma_de_valores_registrados") return "Valor registrado";
+  if (e === "sin_nudos_registrados") return "Sin nudos registrados";
+  if (e === "valor_de_nudo_cero_o_no_valido") return "Nudo cero / no válido";
+  return e || "";
+}
+
+function fmtEstadoColor(e) {
+  if (e === "un_codigo") return "1 código";
+  if (e === "varios_codigos") return "Varios códigos";
+  if (e === "sin_codigo_completo") return "Código incompleto";
+  if (e === "sin_registro_color") return "Sin registro";
+  return e || "";
+}
+
+export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null, lengthMode = "valor" } = {}) {
   const el = typeof container === "string" ? document.querySelector(container) : container;
   if (!el) return null;
   el.innerHTML = "";
   if (!ficha || !ficha.cuerdas?.length) return null;
 
   const n = ficha.cuerdas.length;
-  const minStep = compact ? 4.5 : (n > 65 ? 9 : n > 45 ? 12 : 16);
+  const grupos = ficha.grupos || [{ index: 0, inicio: 0, fin: n - 1, cuerdas: ficha.cuerdas, suma: 0, espacioDespuesCm: null }];
+
+  // Distribución horizontal incorporando espacios en cm entre grupos (acotados para no aplastar cuerdas)
+  const rawCordU = new Array(n);
+  const rawGroupU = [];
+  let cursorU = 0;
+  grupos.forEach((grp, gi) => {
+    const gStartU = cursorU;
+    for (let idx = grp.inicio; idx <= grp.fin; idx++) {
+      rawCordU[idx] = cursorU + 0.5;
+      cursorU += 1;
+    }
+    const gEndU = cursorU;
+    let gapU = 0;
+    if (gi < grupos.length - 1) {
+      const sp = grp.espacioDespuesCm;
+      gapU = (sp !== null && sp > 0)
+        ? Math.min(2.6, 0.45 + 0.62 * Math.sqrt(sp))
+        : (compact ? 0.14 : 0.28);
+      cursorU += gapU;
+    }
+    rawGroupU.push({ grp, gStartU, gEndU, gapU, sp: grp.espacioDespuesCm });
+  });
+  const totalUnits = Math.max(1, cursorU);
+
+  const minStep = compact ? 4.2 : (n > 65 ? 8.5 : n > 45 ? 11.5 : 15);
   const margin = compact
     ? { top: 20, right: 10, bottom: 12, left: 10 }
-    : { top: 58, right: 18, bottom: 38, left: 18 };
+    : { top: 66, right: 18, bottom: 38, left: 18 };
 
-  const baseW = compact ? 340 : Math.max(660, margin.left + margin.right + n * minStep);
+  const baseW = compact ? 340 : Math.max(680, margin.left + margin.right + totalUnits * minStep);
   const innerW = baseW - margin.left - margin.right;
+  const unitPx = innerW / totalUnits;
+  const cordStep = unitPx;
+  const xScale = (i) => margin.left + rawCordU[i] * unitPx;
+
   const cordMaxLen = compact ? 62 : 140;
   const height = margin.top + cordMaxLen + margin.bottom;
 
@@ -257,8 +301,11 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const maxVal = Math.max(10, d3.max(nonNullVals) || 10);
   const lenScale = d3.scaleSqrt().domain([0, maxVal]).range([compact ? 14 : 24, cordMaxLen]);
 
-  const xScale = (i) => margin.left + ((i + 0.5) / n) * innerW;
-  const cordStep = innerW / n;
+  const validLens = ficha.cuerdas.map(c => c.longitud_cm).filter(v => v != null && v > 0);
+  const useCmLen = lengthMode === "cm" && validLens.length > 0;
+  const cmLenScale = useCmLen
+    ? d3.scaleLinear().domain([0, Math.max(10, d3.max(validLens))]).range([compact ? 12 : 20, cordMaxLen])
+    : null;
 
   const svg = d3.select(el)
     .append("svg")
@@ -278,19 +325,24 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const viewport = svg.append("g").attr("class", "quipu-viewport");
   const mainY = margin.top;
 
-  // Bandas de grupos contiguos (grupo_uid)
-  const grupos = ficha.grupos || [{ index: 0, inicio: 0, fin: n - 1, cuerdas: ficha.cuerdas, suma: 0 }];
-  grupos.forEach((grp, gi) => {
-    const gx0 = margin.left + (grp.inicio / n) * innerW;
-    const gx1 = margin.left + ((grp.fin + 1) / n) * innerW;
+  // Bandas de grupos contiguos (grupo_uid) y etiquetas de espaciado en cm
+  const groupBounds = rawGroupU.map(({ grp, gStartU, gEndU, gapU, sp }) => ({
+    grp,
+    gx0: margin.left + gStartU * unitPx,
+    gx1: margin.left + gEndU * unitPx,
+    gapPx: gapU * unitPx,
+    sp,
+  }));
+
+  groupBounds.forEach(({ grp, gx0, gx1, gapPx, sp }, gi) => {
     const gw = Math.max(2, gx1 - gx0);
 
     if (gi % 2 === 0) {
       viewport.append("rect")
         .attr("x", gx0)
-        .attr("y", mainY - 12)
+        .attr("y", mainY - (compact ? 12 : 20))
         .attr("width", gw)
-        .attr("height", cordMaxLen + 20)
+        .attr("height", cordMaxLen + (compact ? 20 : 28))
         .attr("rx", 4)
         .attr("fill", "#EFE9DA")
         .attr("opacity", 0.55);
@@ -299,19 +351,53 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     if (!compact && (grupos.length <= 22 || gw > 26)) {
       viewport.append("line")
         .attr("x1", gx0 + 2).attr("x2", gx1 - 2)
-        .attr("y1", mainY - 15).attr("y2", mainY - 15)
+        .attr("y1", mainY - 23).attr("y2", mainY - 23)
         .attr("stroke", "#A89B87").attr("stroke-width", 1.2);
 
       viewport.append("text")
         .attr("x", (gx0 + gx1) / 2)
-        .attr("y", mainY - 22)
+        .attr("y", mainY - 30)
         .attr("text-anchor", "middle")
         .attr("font-size", "9.5px")
         .attr("font-family", "var(--mono)")
         .attr("fill", "#6B6257")
         .text(`G${gi + 1}${gw > 36 ? `·${grp.suma}` : ""}`);
     }
+
+    if (!compact && gi < groupBounds.length - 1 && sp !== null && sp > 0 && gapPx >= 12) {
+      const nextGx0 = groupBounds[gi + 1].gx0;
+      const midGap = (gx1 + nextGx0) / 2;
+      const by = mainY + 18;
+      viewport.append("line")
+        .attr("x1", gx1 + 2).attr("x2", nextGx0 - 2)
+        .attr("y1", by).attr("y2", by)
+        .attr("stroke", "#A89B87").attr("stroke-width", 0.9);
+      [gx1 + 2, nextGx0 - 2].forEach(tx => {
+        viewport.append("line")
+          .attr("x1", tx).attr("x2", tx)
+          .attr("y1", by - 3).attr("y2", by + 3)
+          .attr("stroke", "#A89B87").attr("stroke-width", 0.9);
+      });
+      viewport.append("text")
+        .attr("x", midGap)
+        .attr("y", by + 11)
+        .attr("text-anchor", "middle")
+        .attr("font-size", "8.5px")
+        .attr("font-family", "var(--mono)")
+        .attr("fill", "#7A6F62")
+        .text(`${Number.isInteger(sp) ? sp : sp.toFixed(1)} cm`);
+    }
   });
+
+  const boundaryX = (cordIdx) => {
+    const gMatch = groupBounds.findIndex(gb => gb.grp.fin + 1 === cordIdx);
+    if (gMatch >= 0 && gMatch < groupBounds.length - 1) {
+      return (groupBounds[gMatch].gx1 + groupBounds[gMatch + 1].gx0) / 2;
+    }
+    if (cordIdx <= 0) return margin.left;
+    if (cordIdx >= n) return baseW - margin.right;
+    return (xScale(cordIdx - 1) + xScale(cordIdx)) / 2;
+  };
 
   // Líneas de corte entre K bloques (2, 3 o 4)
   const rawCortes = evalResult?.bloques?.cortesCuerda;
@@ -321,10 +407,10 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const sumas = evalResult?.bloques?.sumas || (evalResult?.bloques ? [evalResult.bloques.A, evalResult.bloques.B] : []);
 
   cortes.forEach((cutIdx) => {
-    const cutX = margin.left + (cutIdx / n) * innerW;
+    const cutX = boundaryX(cutIdx);
     viewport.append("line")
       .attr("x1", cutX).attr("x2", cutX)
-      .attr("y1", mainY - (compact ? 14 : 34))
+      .attr("y1", mainY - (compact ? 14 : 40))
       .attr("y2", mainY + cordMaxLen + (compact ? 6 : 20))
       .attr("stroke", "#9E2A2B")
       .attr("stroke-width", compact ? 1.5 : 2)
@@ -336,8 +422,8 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const blockColors = ["#2D4A68", "#8A621A", "#587450", "#6E4968"];
     const spans = [0, ...cortes, n];
     for (let bi = 0; bi < sumas.length; bi++) {
-      const bx0 = margin.left + (spans[bi] / n) * innerW;
-      const bx1 = margin.left + (spans[bi + 1] / n) * innerW;
+      const bx0 = boundaryX(spans[bi]);
+      const bx1 = boundaryX(spans[bi + 1]);
       const bMid = (bx0 + bx1) / 2;
       viewport.append("text")
         .attr("x", bMid)
@@ -397,7 +483,9 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const cx = xScale(i);
     const col = ascherColor(c.color);
     const isNull = c.valor === null;
-    const len = isNull ? (compact ? 16 : 26) : lenScale(c.valor);
+    const len = useCmLen
+      ? (c.longitud_cm != null && c.longitud_cm > 0 ? cmLenScale(c.longitud_cm) : (compact ? 16 : 26))
+      : (isNull ? (compact ? 16 : 26) : lenScale(c.valor));
     const strokeW = compact ? Math.max(1.4, Math.min(2.8, cordStep * 0.42)) : Math.max(2.1, Math.min(4.4, cordStep * 0.36));
     const drift = Math.sin(i * 1.7 + 0.4) * (compact ? 0.9 : 2.1);
     const p1 = { x: cx + drift * 0.35, y: mainY + len * 0.55 };
@@ -405,6 +493,16 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const pathD = `M ${cx} ${mainY} Q ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
 
     const gCord = cordsG.append("g").attr("class", "cord-node");
+    if (!compact) {
+      gCord.append("text")
+        .attr("x", cx)
+        .attr("y", mainY - 10)
+        .attr("text-anchor", "middle")
+        .attr("font-family", "var(--mono)")
+        .attr("font-size", n > 45 ? "6.5px" : "7.5px")
+        .attr("fill", "#8A7F70")
+        .text(c.posicion ?? i + 1);
+    }
     const outlineHex = d3.color(col.hex)?.darker(1.25)?.formatHex() || "#2A1E16";
     const plyLight = col.variegated && col.secondary
       ? col.secondary
@@ -421,8 +519,20 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .attr("cx", p2.x).attr("cy", p2.y)
         .attr("r", compact ? 1.8 : 2.8)
         .attr("fill", "#FFFDF9")
-        .attr("stroke", "#9A8F80")
+        .attr("stroke", c.estado_valor === "valor_de_nudo_cero_o_no_valido" ? "#9E2A2B" : "#9A8F80")
         .attr("stroke-width", 1.2);
+      if (!compact) {
+        const esInv = c.estado_valor === "valor_de_nudo_cero_o_no_valido";
+        gCord.append("text")
+          .attr("x", p2.x)
+          .attr("y", p2.y + 12)
+          .attr("text-anchor", "middle")
+          .attr("font-family", "var(--mono)")
+          .attr("font-size", "9px")
+          .attr("font-weight", esInv ? "700" : "500")
+          .attr("fill", esInv ? "#9E2A2B" : "#8A7F70")
+          .text(esInv ? "?" : "Ø");
+      }
     } else {
       // Contorno sutil para dar volumen cilíndrico
       gCord.append("path")
@@ -492,13 +602,20 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
           .attr("fill", "transparent")
           .style("cursor", "crosshair")
           .on("mouseenter", (event) => {
+            const estVal = fmtEstadoValor(c.estado_valor);
+            const estCol = fmtEstadoColor(c.estado_color);
+            const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
+            const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
+            const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
             tooltipEl.style.opacity = "1";
             tooltipEl.innerHTML = `
-              <div class="tt-head">${ficha.codigo_kh} · Posición ${c.posicion ?? i + 1}</div>
-              <div><strong>Valor:</strong> ${c.valor}</div>
+              <div class="tt-head">${ficha.codigo_kh} · Pos. ${c.posicion ?? i + 1}${posCmTxt}</div>
+              <div><strong>Valor:</strong> ${c.valor}${estVal ? ` · ${estVal}` : ""}</div>
               <div><strong>Nudos incas:</strong> ${decInfo.summary}</div>
-              <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}</div>
-              <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos !== null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
+              ${longTxt}
+              <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
+              <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos != null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
+              ${incTxt}
             `;
             moveTooltip(event, tooltipEl);
           })
@@ -516,12 +633,19 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .attr("fill", "transparent")
         .style("cursor", "crosshair")
         .on("mouseenter", (event) => {
+          const estVal = fmtEstadoValor(c.estado_valor);
+          const estCol = fmtEstadoColor(c.estado_color);
+          const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
+          const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
+          const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
           tooltipEl.style.opacity = "1";
           tooltipEl.innerHTML = `
-            <div class="tt-head">${ficha.codigo_kh} · Posición ${c.posicion ?? i + 1}</div>
-            <div><strong>Valor:</strong> Vacío (no suma)</div>
-            <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}</div>
+            <div class="tt-head">${ficha.codigo_kh} · Pos. ${c.posicion ?? i + 1}${posCmTxt}</div>
+            <div><strong>Valor:</strong> Vacío (no suma)${estVal ? ` · ${estVal}` : ""}</div>
+            ${longTxt}
+            <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
             <div><strong>Grupo:</strong> ${c.grupo}</div>
+            ${incTxt}
           `;
           moveTooltip(event, tooltipEl);
         })
@@ -743,4 +867,96 @@ export function renderScatterD3(container, items, workerRes, selectedKh, { onSel
     .attr("font-size", "10.5px")
     .attr("fill", "#6B6257")
     .text("Puntaje Huánuco");
+}
+
+export function renderControlD3(container, controlStats, { tooltipEl = null } = {}) {
+  const el = typeof container === "string" ? document.querySelector(container) : container;
+  if (!el) return;
+  el.innerHTML = "";
+  if (!controlStats || !controlStats.redondas || !controlStats.control) return;
+
+  const traits = [
+    { key: "bloques",   label: "Bloques" },
+    { key: "pares",     label: "Pares grp." },
+    { key: "color",     label: "Color grp." },
+    { key: "jerarquia", label: "Jerarquía" },
+    { key: "sumasRep",  label: "Sumas rep." },
+    { key: "cierre",    label: "Cierre" },
+  ];
+
+  const data = traits.map(t => ({
+    label: t.label,
+    red: (controlStats.redondas.tasas[t.key] || 0) * 100,
+    ctl: (controlStats.control.tasas[t.key] || 0) * 100,
+  }));
+
+  const margin = { top: 24, right: 16, bottom: 32, left: 36 };
+  const width = 460;
+  const height = 195;
+  const innerW = width - margin.left - margin.right;
+  const innerH = height - margin.top - margin.bottom;
+
+  const x0 = d3.scaleBand().domain(data.map(d => d.label)).range([0, innerW]).paddingInner(0.24);
+  const x1 = d3.scaleBand().domain(["red", "ctl"]).range([0, x0.bandwidth()]).padding(0.08);
+  const y = d3.scaleLinear().domain([0, 100]).range([innerH, 0]);
+
+  const svg = d3.select(el)
+    .append("svg")
+    .attr("viewBox", `0 0 ${width} ${height}`)
+    .attr("preserveAspectRatio", "xMidYMid meet")
+    .attr("class", "d3-svg");
+
+  const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+  g.append("g")
+    .call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickSize(-innerW).tickFormat(""))
+    .call(s => s.select(".domain").remove())
+    .call(s => s.selectAll("line").attr("stroke", "#EAE2D0").attr("stroke-dasharray", "3 3"));
+
+  g.append("g")
+    .attr("transform", `translate(0,${innerH})`)
+    .call(d3.axisBottom(x0))
+    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "9.5px"));
+
+  g.append("g")
+    .call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickFormat(d => `${d}%`))
+    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "9.5px"));
+
+  const grp = g.selectAll("g.tgrp")
+    .data(data)
+    .join("g")
+    .attr("transform", d => `translate(${x0(d.label)},0)`);
+
+  [
+    { key: "red", color: "#9E2A2B", name: `Redondas (n=${controlStats.redondas.n})` },
+    { key: "ctl", color: "#BFB399", name: `Control no red. (n=${controlStats.control.n})` },
+  ].forEach(series => {
+    grp.append("rect")
+      .attr("x", x1(series.key))
+      .attr("y", d => y(d[series.key]))
+      .attr("width", x1.bandwidth())
+      .attr("height", d => innerH - y(d[series.key]))
+      .attr("rx", 2)
+      .attr("fill", series.color)
+      .on("mouseenter", (event, d) => {
+        if (!tooltipEl) return;
+        tooltipEl.style.opacity = "1";
+        tooltipEl.innerHTML = `
+          <div class="tt-head">${d.label} · ${series.name}</div>
+          <div><strong>Frecuencia:</strong> ${d[series.key].toFixed(1)}%</div>
+        `;
+        moveTooltip(event, tooltipEl);
+      })
+      .on("mousemove", (event) => { if (tooltipEl) moveTooltip(event, tooltipEl); })
+      .on("mouseleave", () => { if (tooltipEl) tooltipEl.style.opacity = "0"; });
+  });
+
+  // Leyenda superior
+  const leg = svg.append("g").attr("transform", `translate(${margin.left}, 11)`);
+  leg.append("rect").attr("x", 0).attr("y", -8).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", "#9E2A2B");
+  leg.append("text").attr("x", 13).attr("y", 0).attr("font-size", "10px").attr("font-family", "var(--mono)").attr("fill", "#1C1917")
+    .text(`Redondas (n=${controlStats.redondas.n}, ${controlStats.redondas.mediaPresentes.toFixed(1)}/6)`);
+  leg.append("rect").attr("x", 215).attr("y", -8).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", "#BFB399");
+  leg.append("text").attr("x", 228).attr("y", 0).attr("font-size", "10px").attr("font-family", "var(--mono)").attr("fill", "#6B6257")
+    .text(`Control no red. (n=${controlStats.control.n}, ${controlStats.control.mediaPresentes.toFixed(1)}/6)`);
 }
