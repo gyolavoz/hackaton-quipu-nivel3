@@ -1,0 +1,114 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Quipu · Paso 2 — Huánuco frente a cada candidata">
+  <p><a href="/">← Volver al resumen</a></p>
+  <h1>Paso 2: Huánuco frente a cada candidata</h1>
+  <p class="lead">Las 13 fichas que pasaron el filtro de números redondos, cada una dibujada debajo del modelo de Huánuco,
+    con la misma lógica: una línea vertical por cuerda, en su orden registrado, separadas por grupos, y la suma de cada grupo debajo.</p>
+  <p class="nota">Lectura del dibujo: el largo de cada cuerda está en escala logarítmica (para que quepan valores de 1 a 40,000).
+    Línea punteada = cuerda sin valor registrado (no es cero). Pasa el cursor sobre una cuerda para ver su color (código Ascher).
+    Una suma con * incluye cuerdas sin valor. Huánuco: solo cuerdas de nivel 1, como el corpus; grupos según el diagrama de Open Quipu (distancias ilustrativas).</p>
+  <p id="aviso" class="aviso"></p>
+  <div id="lista">Cargando…</div>
+</Base>
+
+<style is:global>
+  .lead{font-size:1.05rem;line-height:1.5}
+  .nota{color:#666;font-size:14px;line-height:1.5}
+  .aviso{background:#fff6e0;border:1px solid #e8c770;padding:8px 12px;border-radius:6px;font-size:14px}
+  .card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:28px 0}
+  .card h2{margin:0 0 4px;font-size:1.2rem}
+  .tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
+  .alto{background:#dff3e4;color:#1e6b34}.medio{background:#fff1d6;color:#8a5a00}.bajo{background:#eee;color:#555}
+  .scroll{overflow-x:auto;border:1px solid #eee;border-radius:6px;margin:8px 0;background:#fcfbf8}
+  .etq{font-size:13px;color:#555;margin:10px 0 0}
+  table.rasgos td,table.rasgos th{text-align:left}
+  .card .notatxt{line-height:1.5;font-size:15px}
+</style>
+
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  type Cuerda = { posicion: number; grupo: number | null; color: string | null; valor: number | null };
+  const BLOQUE_COLOR: Record<string, string> = { "Estatal": "#7f77dd", "Local": "#1d9e75", "Fuera de la suma": "#999" };
+
+  function agrupar(cs: Cuerda[]) {
+    const gs: { grupo: number | null; cuerdas: Cuerda[] }[] = [];
+    for (const c of cs) {
+      const u = gs[gs.length - 1];
+      if (u && u.grupo === c.grupo) u.cuerdas.push(c); else gs.push({ grupo: c.grupo, cuerdas: [c] });
+    }
+    return gs;
+  }
+
+  function dibujar(cs: Cuerda[], bloques?: Record<string, string>) {
+    const step = 22, gap = 22, x0 = 16, top = 14, maxLen = 110;
+    const maxV = Math.max(...cs.map(c => c.valor ?? 0), 10);
+    const largo = (v: number) => 14 + (Math.log10(1 + v) / Math.log10(1 + maxV)) * maxLen;
+    const gs = agrupar(cs);
+    let x = x0, out = "";
+    const yLab = top + maxLen + 26, yBox = yLab + 44;
+    gs.forEach((g, gi) => {
+      const xs = x;
+      for (const c of g.cuerdas) {
+        const tip = `Cuerda ${c.posicion} · grupo ${gi + 1} · valor ${c.valor ?? "sin registro"} · color ${c.color ?? "sin registro"}`;
+        if (c.valor === null) {
+          out += `<line x1="${x}" y1="${top}" x2="${x}" y2="${top + 30}" stroke="#aaa" stroke-width="2" stroke-dasharray="3 3"><title>${tip}</title></line>`;
+          out += `<text x="${x}" y="${yLab}" font-size="11" text-anchor="middle" fill="#999">·</text>`;
+        } else {
+          out += `<line x1="${x}" y1="${top}" x2="${x}" y2="${top + largo(c.valor)}" stroke="#6b5a45" stroke-width="2.5"><title>${tip}</title></line>`;
+          out += `<text x="${x}" y="${yLab}" font-size="11" text-anchor="end" fill="#333" transform="rotate(-90 ${x} ${yLab})" dx="0" dy="4">${c.valor.toLocaleString("es-PE")}</text>`;
+        }
+        x += step;
+      }
+      const xe = x - step;
+      const suma = g.cuerdas.reduce((t, c) => t + (c.valor ?? 0), 0);
+      const incompleta = g.cuerdas.some(c => c.valor === null);
+      const bloque = bloques?.[String(gi + 1)];
+      const col = bloque ? BLOQUE_COLOR[bloque] : "#b9a77a";
+      const w = Math.max(xe - xs + 16, 34);
+      const cx = (xs + xe) / 2;
+      out += `<rect x="${cx - w / 2}" y="${yBox}" width="${w}" height="20" rx="4" fill="${col}" fill-opacity="0.18" stroke="${col}" stroke-width="1"/>`;
+      out += `<text x="${cx}" y="${yBox + 14}" font-size="11" text-anchor="middle" fill="#222">${bloque === "Fuera de la suma" ? "fuera" : suma.toLocaleString("es-PE") + (incompleta ? "*" : "")}</text>`;
+      x += gap;
+    });
+    const width = Math.max(x + 10, 300), height = yBox + 30;
+    return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">
+      <line x1="4" y1="${top}" x2="${width - 4}" y2="${top}" stroke="#4a3b2a" stroke-width="4"/>${out}</svg>`;
+  }
+
+  const fila = (n: string, h: any, c: any) => `<tr><td>${n}</td><td>${h}</td><td>${c}</td></tr>`;
+  const lista = (a: any[]) => a.length ? a.join(", ") : "—";
+
+  async function main() {
+    const d = await (await fetch("/fichas.json")).json();
+    $("aviso").textContent = d.aviso;
+    const h = d.huanuco, hr = h.rasgos;
+    const svgH = dibujar(h.cuerdas, h.bloques);
+    $("lista").innerHTML = d.candidatas.map((c: any, i: number) => {
+      const r = c.rasgos;
+      return `<div class="card">
+        <h2>${i + 1}. ${c.codigo_kh} <span style="font-weight:400;color:#666">(${c.codigo_qu})</span>
+          <span class="tag ${c.revision.parecido}">Parecido: ${c.revision.parecido}</span></h2>
+        <p class="etq">Modelo: ${h.nombre}</p>
+        <div class="scroll">${svgH}</div>
+        <p class="etq">Candidata: ${c.codigo_kh} · ${r.cuerdas} cuerdas · ${r.grupos} grupos · ${Math.round(c.porcentajeRedondos * 100)} % redondos</p>
+        <div class="scroll">${dibujar(c.cuerdas)}</div>
+        <table class="rasgos">
+          <thead><tr><th>Rasgo</th><th>Huánuco</th><th>${c.codigo_kh}</th></tr></thead>
+          <tbody>
+            ${fila("Cuerdas / grupos", `${hr.cuerdas} / ${hr.grupos}`, `${r.cuerdas} / ${r.grupos}`)}
+            ${fila("Cuerdas sin valor", hr.vacias, r.vacias)}
+            ${fila("% números redondos", Math.round(hr.pctRedondos * 100) + " %", Math.round(r.pctRedondos * 100) + " %")}
+            ${fila("Pares de valores iguales seguidos", hr.paresIguales, r.paresIguales)}
+            ${fila("Grupos con la misma suma", lista(hr.sumasRepetidas), lista(r.sumasRepetidas))}
+            ${fila("Un grupo = suma de dos grupos seguidos", lista(hr.jerarquias), lista(r.jerarquias))}
+            ${fila("Cierre con dos cuerdas sueltas iguales", hr.cierreParFinal ? "Sí" : "No", r.cierreParFinal ? "Sí" : "No")}
+          </tbody>
+        </table>
+        <p class="notatxt"><b>Nota de revisión (borrador):</b> ${c.revision.nota}</p>
+      </div>`;
+    }).join("");
+  }
+  main();
+</script>

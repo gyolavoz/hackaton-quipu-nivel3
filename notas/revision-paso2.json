@@ -1,0 +1,19 @@
+{
+  "aviso": "Borrador de notas de revisión visual, redactado con asistencia de IA a partir de los valores y grupos de cada ficha. El equipo debe validar o corregir cada nota antes del paso 3.",
+  "criterio": "Parecido con la forma de Huánuco: grupos separados que forman dos bloques comparables, pares de valores iguales seguidos, grupos con la misma suma, jerarquía de totales y un cierre con dos cuerdas sueltas iguales.",
+  "fichas": {
+    "KH0172": { "parecido": "alto", "nota": "La estructura más cercana a la idea de Huánuco. G1 suma 1,000 y es exactamente G2 + G3 (500 + 500). Desde G2 los grupos van en parejas que repiten las mismas cuotas con otro color (140/360 y 140/360; 20/50 y 20/50; 40/60 y 40/60): parecen dos registros paralelos, como un bloque y su contraparte. Algunos valores no son redondos (51, 52, 71, 72)." },
+    "KH0402": { "parecido": "medio", "nota": "G2 contiene cifras del modelo de Huánuco: 800, 500, 2,000 y 500 (suma 3,800). Puede ser coincidencia de cifras más que de estructura: los demás grupos tienen valores muy grandes y dispares (hasta 9,980). Vale la pena mirarlo con un experto." },
+    "KH0189": { "parecido": "medio", "nota": "Jerarquía de totales: G1 (37,930) parece un total, y G2 suma exactamente 1,000 (400 + 600). Tiene varios pares de valores iguales seguidos (620/620, 1,000/1,000, 500/500, 200/200). Los últimos grupos tienen números pequeños e irregulares." },
+    "KH0465": { "parecido": "medio", "nota": "Grupos de dos cuerdas (MB:W + BG) donde muchas parejas tienen el mismo valor (50/50, 90/90, 60/60, 10/10, 40/40), parecido a los pares 400/400, 150/150, 200/200 de Huánuco. Pero no forma dos bloques, y la segunda mitad del quipu está vacía (sin valores)." },
+    "KH0387": { "parecido": "medio", "nota": "G1 suma 1,000 (990 + 10) y aparecen cuotas como 300, 500, 1,000 y 1,600. Muchas cuerdas vacías, lo que impide comparar bien las sumas de los grupos." },
+    "KH0115": { "parecido": "bajo", "nota": "Dos grupos (620 y 300). El grupo 1 se divide por color en tres tramos de cuatro cuerdas; dos son idénticos (30, 30, 70, 30) y el del medio suma 300, igual que el grupo 2. Es una plantilla que se repite, no un reparto en dos bloques." },
+    "KH0457": { "parecido": "bajo", "nota": "Lista larga de cuotas iguales: el grupo 2 tiene 46 cuerdas casi todas de 60. El grupo 3 suma 500 (cuerdas de 50). Es planificación con cuota fija, pero sin la forma de dos bloques." },
+    "KH0277": { "parecido": "bajo", "nota": "Casi todas las cuerdas valen 10: tres grupos de 10 cuerdas suman 100 cada uno. Muy decimal (conteo en decenas), pero sin bloques comparables a Huánuco." },
+    "KH0449": { "parecido": "bajo", "nota": "Grupos regulares de 7 cuerdas. Los valores solo usan dígitos 1 y 0 (10, 110, 1,010, 1,120, 1,110): otro tipo de registro. No se parece a Huánuco." },
+    "KH0464": { "parecido": "bajo", "nota": "Grupos de dos cuerdas (MB:W + BG:W) que se repiten; muchas cuerdas vacías. Es una plantilla de pares, sin dos bloques." },
+    "KH0583": { "parecido": "bajo", "nota": "31 grupos casi todos de una sola cuerda, valores pequeños (10 a 70) y casi todo del mismo color. Muy fragmentado; no hay bloques." },
+    "KH0391": { "parecido": "bajo", "nota": "Una cuerda sola (30) y luego un grupo de 11 cuerdas (suma 2,100) con dos valores grandes (930 y 630). No se ve la forma de dos bloques." },
+    "KH0116": { "parecido": "bajo", "nota": "Tres grupos, todo de color blanco; hay valores no redondos (25, 26) y el grupo principal suma 581. No se ve la forma de Huánuco." }
+  }
+}

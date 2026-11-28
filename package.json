@@ -11,7 +11,8 @@
     "huanuco": "node scripts/huanuco.mjs data/huanuco-QU10001.csv",
     "analizar": "node scripts/analizar.mjs data/quipus_hackathon.csv --mezclas 20000 --cola 2",
     "v0": "node scripts/analizar.mjs data/quipus_hackathon.csv --mezclas 20000 --cola 2 --salida public/resultados-v0-con-cola.json && node scripts/analizar.mjs data/quipus_hackathon.csv --mezclas 20000 --cola 0 --salida public/resultados-v0-sin-cola.json",
-    "redondos": "node scripts/redondos.mjs data/quipus_hackathon.csv"
+    "redondos": "node scripts/redondos.mjs data/quipus_hackathon.csv",
+    "fichas": "node scripts/fichas.mjs data/quipus_hackathon.csv data/huanuco-QU10001.csv"
   },
   "dependencies": {
     "astro": "^7.4.13"

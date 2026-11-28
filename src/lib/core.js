@@ -39,6 +39,7 @@ export function buildFichas(rows) {
       color: r.color || null,
       valor: r.valor === "" ? null : Number(r.valor), // vacío = no disponible
       estado_valor: r.estado_valor,
+      grupo: r.grupo_ordinal === "" ? null : Number(r.grupo_ordinal), // grupo físico registrado (OKR)
     });
   }
   const fichas = [];
@@ -144,4 +145,54 @@ export function tablaSensibilidad(fichas, { minimos = [5, 10, 15], porcentajes =
       fila[`${Math.round(p * 100)}%`] = filtroNumerosRedondos(fichas, { minCuerdas, minPorcentaje: p, base }).length;
     return fila;
   });
+}
+
+// ---------- Paso 2: rasgos de forma por grupos (para comparar con Huánuco) ----------
+// Recibe cuerdas ordenadas con { valor, grupo }. Agrupa por grupos contiguos y mide
+// rasgos que tiene Huánuco. No asigna puntajes: describe, para la revisión humana.
+export function agruparPorGrupo(cuerdas) {
+  const grupos = [];
+  for (const c of cuerdas) {
+    const ult = grupos[grupos.length - 1];
+    if (ult && ult.grupo === c.grupo) ult.cuerdas.push(c);
+    else grupos.push({ grupo: c.grupo, cuerdas: [c] });
+  }
+  for (const g of grupos) {
+    g.suma = g.cuerdas.reduce((t, c) => t + (c.valor ?? 0), 0);
+    g.vacias = g.cuerdas.filter(c => c.valor === null).length;
+  }
+  return grupos;
+}
+
+export function rasgosForma(cuerdas) {
+  const grupos = agruparPorGrupo(cuerdas);
+  const valores = cuerdas.map(c => c.valor).filter(v => v !== null);
+  // Pares de valores iguales seguidos dentro de un mismo grupo (Huánuco: 400-400, 150-150, 200-200...)
+  let paresIguales = 0;
+  for (const g of grupos)
+    for (let i = 1; i < g.cuerdas.length; i++)
+      if (g.cuerdas[i].valor !== null && g.cuerdas[i].valor === g.cuerdas[i - 1].valor) paresIguales++;
+  // Grupos distintos con la misma suma (Huánuco: 800 y 800; 500 y 500)
+  const sumas = grupos.filter(g => g.suma > 0 && g.vacias === 0).map(g => g.suma);
+  const repetidas = [...new Set(sumas.filter((s, i) => sumas.indexOf(s) !== i))];
+  // Un grupo cuya suma es igual a la de dos grupos contiguos (jerarquía de totales)
+  const jerarquias = [];
+  for (let i = 0; i < grupos.length; i++)
+    for (let j = 0; j + 1 < grupos.length; j++) {
+      if (j === i || j + 1 === i) continue;
+      const a = grupos[i], b = grupos[j], c = grupos[j + 1];
+      if (a.suma > 0 && a.vacias + b.vacias + c.vacias === 0 && a.suma === b.suma + c.suma)
+        jerarquias.push(`G${i + 1} = G${j + 1} + G${j + 2} (${a.suma})`);
+    }
+  // Cierre como Huánuco: dos grupos finales de una sola cuerda con el mismo valor
+  const n = grupos.length;
+  const cierreParFinal = n >= 2 && grupos[n - 1].cuerdas.length === 1 && grupos[n - 2].cuerdas.length === 1 &&
+    grupos[n - 1].suma > 0 && grupos[n - 1].suma === grupos[n - 2].suma;
+  return {
+    cuerdas: cuerdas.length, grupos: n,
+    vacias: cuerdas.length - valores.length,
+    pctRedondos: valores.length ? +(valores.filter(v => v % 10 === 0).length / valores.length).toFixed(3) : 0,
+    paresIguales, sumasRepetidas: repetidas, jerarquias: jerarquias.slice(0, 3), cierreParFinal,
+    sumasGrupos: grupos.map(g => g.vacias ? `${g.suma}*` : `${g.suma}`),
+  };
 }
