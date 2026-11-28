@@ -608,8 +608,9 @@ import Base from "../layouts/Base.astro";
           ? ` · no suman: ${ev.vaciosTotal} (${desglose.join(", ")}) [${vacArr.join("/")}]`
           : ` · no suman: ${ev.vaciosTotal} [${vacArr.join("/")}]`;
       }
+      const subTxt = f.nSubsidiarias > 0 ? ` · ${f.nSubsidiarias} sub.` : "";
       $("selected-meta").textContent =
-        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
+        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas${subTxt} · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
 
       const hasRealLen = f.cuerdas.some(c => c.longitud_cm !== null && c.longitud_cm > 0);
       const lenBtn = $("btn-length-mode");

@@ -45,16 +45,27 @@ function parseIncidencias(raw) {
 }
 
 // ---------- Fichas: una secuencia por codigo_kh (no se mezclan KH distintos) ----------
+function sortCuerdas(arr) {
+  arr.sort((a, b) => (a.posicion ?? 1e9) - (b.posicion ?? 1e9) || a.uid.localeCompare(b.uid));
+  for (const c of arr) if (c.hijas?.length) sortCuerdas(c.hijas);
+}
+
 export function buildFichas(rows) {
   const byKh = new Map();
   for (const r of rows) {
     const codigo_qu = r.codigo_qu ?? r.quipu_id ?? "";
-    const codigo_kh = r.codigo_kh ?? r.okr_id ?? "";
+    const rawKh = r.codigo_kh ?? r.okr_id;
+    const codigo_kh = (rawKh !== undefined && rawKh !== null && rawKh !== "" && rawKh !== "NULL")
+      ? rawKh
+      : (r.record_index ? `R${r.record_index}` : "");
     const uid = r.cuerda_uid ?? r.cord_id ?? "";
     const rawPos = r.posicion ?? r.recorded_order ?? "";
     const rawVal = r.valor ?? r.total_value ?? "";
     const rawColor = r.color ?? r.color_pattern ?? "";
     const rawGrupo = r.grupo_uid ?? r.okr_group_id ?? "";
+    const rawParent = r.parent_cord_id || r.cuerda_padre_uid || "";
+    const parent_uid = (rawParent && rawParent !== "NULL") ? rawParent : null;
+    const nivel = toNumOrNull(r.nivel ?? r.okr_level) ?? 1;
 
     const key = `${codigo_qu}|${codigo_kh}`;
     if (!byKh.has(key)) byKh.set(key, { alias: r.alias || "", cuerdas: [] });
@@ -63,12 +74,15 @@ export function buildFichas(rows) {
 
     entry.cuerdas.push({
       uid,
+      nivel,
+      parent_uid,
+      clasificacion: (r.okr_classification && r.okr_classification !== "NULL") ? r.okr_classification : (r.clasificacion || ""),
       posicion: toNumOrNull(rawPos),
-      color: rawColor || null,
-      estado_color: r.estado_color ?? "",
+      color: (rawColor && rawColor !== "NULL") ? rawColor : null,
+      estado_color: r.estado_color ?? r.color_status ?? "",
       valor: toNumOrNull(rawVal), // vacío = no disponible
-      estado_valor: r.estado_valor ?? "",
-      grupo: rawGrupo || "G0",
+      estado_valor: r.estado_valor ?? r.value_status ?? "",
+      grupo: (rawGrupo && rawGrupo !== "NULL") ? rawGrupo : "G0",
       grupo_ordinal: toNumOrNull(r.grupo_ordinal),
       grupo_inicio_cm: toNumOrNull(r.grupo_inicio_cm),
       group_spacing_cm: toNumOrNull(r.group_spacing_cm),
@@ -76,14 +90,29 @@ export function buildFichas(rows) {
       longitud_cm: toNumOrNull(r.longitud_cm ?? r.cord_length_cm),
       n_nudos: toNumOrNull(r.n_nudos),
       incidencias: parseIncidencias(r.incidencias_json),
+      hijas: [],
     });
   }
 
   const fichas = [];
   for (const [key, entry] of byKh) {
-    const { cuerdas, alias } = entry;
+    const { cuerdas: allCuerdas, alias } = entry;
+    const byUid = new Map(allCuerdas.map(c => [c.uid, c]));
+    const cuerdas = [];
+    let nSubsidiarias = 0;
+    for (const c of allCuerdas) {
+      if (c.nivel > 1 || (c.parent_uid && byUid.has(c.parent_uid))) {
+        const padre = c.parent_uid ? byUid.get(c.parent_uid) : null;
+        if (padre && padre !== c) {
+          padre.hijas.push(c);
+          nSubsidiarias += 1;
+        }
+      } else {
+        cuerdas.push(c);
+      }
+    }
     // Orden recomendado por el LEEME: posicion y luego cuerda_uid
-    cuerdas.sort((a, b) => (a.posicion ?? 1e9) - (b.posicion ?? 1e9) || a.uid.localeCompare(b.uid));
+    sortCuerdas(cuerdas);
     const [codigo_qu, codigo_kh] = key.split("|");
     const conValor = cuerdas.filter(c => c.valor !== null).length;
 
@@ -132,6 +161,7 @@ export function buildFichas(rows) {
       cuerdas,
       grupos,
       n: cuerdas.length,
+      nSubsidiarias,
       completitud: cuerdas.length ? conValor / cuerdas.length : 0,
     });
   }
@@ -568,15 +598,47 @@ const HUANUCO_RAW = [
 export const HUANUCO_REF = (() => {
   const cuerdas = HUANUCO_RAW.map(([posicion, valor, color, grupo]) => ({
     uid: `huanuco:cord:${posicion}`,
+    nivel: 1,
+    parent_uid: null,
+    clasificacion: "",
     posicion,
     color,
+    estado_color: "complete",
     valor,
     estado_valor: "available",
     grupo,
     grupo_ordinal: Number(grupo.slice(1)),
     posicion_cm: null,
     n_nudos: null,
+    hijas: [],
   }));
+  // Subsidiarias oficiales del modelo QU1001 (3.1 y 4.1)
+  cuerdas[2].hijas.push({
+    uid: "huanuco:cord:3.1",
+    nivel: 2,
+    parent_uid: "huanuco:cord:3",
+    clasificacion: "",
+    posicion: 1,
+    color: "BL",
+    estado_color: "complete",
+    valor: 10,
+    estado_valor: "available",
+    grupo: "G2",
+    hijas: [],
+  });
+  cuerdas[3].hijas.push({
+    uid: "huanuco:cord:4.1",
+    nivel: 2,
+    parent_uid: "huanuco:cord:4",
+    clasificacion: "",
+    posicion: 1,
+    color: "BL",
+    estado_color: "complete",
+    valor: 20,
+    estado_valor: "available",
+    grupo: "G2",
+    hijas: [],
+  });
   const HUANUCO_SPACING = { G1: 2.0, G2: 4.0, G3: 2.0, G4: 3.0, G5: 6.0, G6: 2.0, G7: null };
   const grupos = [];
   cuerdas.forEach((c, i) => {
@@ -602,6 +664,7 @@ export const HUANUCO_REF = (() => {
     cuerdas,
     grupos,
     n: cuerdas.length,
+    nSubsidiarias: 2,
     completitud: 1,
   };
 })();

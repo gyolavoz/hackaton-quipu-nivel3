@@ -244,11 +244,112 @@ function fmtEstadoValor(e) {
 }
 
 function fmtEstadoColor(e) {
-  if (e === "un_codigo") return "1 código";
+  if (e === "un_codigo" || e === "complete") return "1 código";
   if (e === "varios_codigos") return "Varios códigos";
   if (e === "sin_codigo_completo") return "Código incompleto";
   if (e === "sin_registro_color") return "Sin registro";
   return e || "";
+}
+
+function drawSubsidiaries(gSubLayer, parentCord, parentPosLabel, px, drift, mainY, parentLen, cordStep, ficha, tooltipEl, depth = 1) {
+  const hijas = parentCord.hijas || [];
+  if (!hijas.length) return;
+
+  hijas.forEach((sub, si) => {
+    const t = Math.min(0.74, 0.24 + si * 0.14);
+    const att = cordPointAt(px, drift, mainY, parentLen, t);
+    const baseDx = Math.max(6, Math.min(13, cordStep * 0.44)) / depth;
+    const stepDx = Math.max(4.5, Math.min(8, cordStep * 0.26)) / depth;
+    const dx = baseDx + si * stepDx;
+    const subLen = Math.max(16, Math.min(44, parentLen * (depth === 1 ? 0.46 : 0.62)));
+    const sx = att.x + dx;
+    const sy0 = att.y;
+    const sy1 = att.y + subLen;
+
+    const subCol = ascherColor(sub.color);
+    const outlineHex = d3.color(subCol.hex)?.darker(1.25)?.formatHex() || "#2A1E16";
+    const subW = depth === 1 ? 1.75 : 1.35;
+    const branchPath = `M ${att.x.toFixed(2)} ${sy0.toFixed(2)} L ${sx.toFixed(2)} ${sy0.toFixed(2)} L ${sx.toFixed(2)} ${sy1.toFixed(2)}`;
+
+    const sg = gSubLayer.append("g").attr("class", "sub-cord-node");
+    if (sub.valor == null) {
+      sg.append("path")
+        .attr("d", branchPath)
+        .attr("fill", "none")
+        .attr("stroke", "#B8AE9D")
+        .attr("stroke-width", subW * 0.85)
+        .attr("stroke-dasharray", "2.5 2.5");
+    } else {
+      sg.append("path")
+        .attr("d", branchPath)
+        .attr("fill", "none")
+        .attr("stroke", outlineHex)
+        .attr("stroke-width", subW + 0.9)
+        .attr("stroke-linecap", "round")
+        .attr("stroke-linejoin", "round");
+      sg.append("path")
+        .attr("d", branchPath)
+        .attr("fill", "none")
+        .attr("stroke", subCol.hex)
+        .attr("stroke-width", subW)
+        .attr("stroke-linecap", "round")
+        .attr("stroke-linejoin", "round");
+    }
+
+    sg.append("circle")
+      .attr("cx", att.x).attr("cy", sy0)
+      .attr("r", subW * 1.05)
+      .attr("fill", subCol.hex)
+      .attr("stroke", outlineHex)
+      .attr("stroke-width", 0.75);
+
+    sg.append("circle")
+      .attr("cx", sx).attr("cy", sy1)
+      .attr("r", subW * 0.72)
+      .attr("fill", sub.valor == null ? "#FFFDF9" : outlineHex)
+      .attr("stroke", outlineHex)
+      .attr("stroke-width", sub.valor == null ? 0.9 : 0);
+
+    sg.append("text")
+      .attr("x", sx)
+      .attr("y", sy1 + 9)
+      .attr("text-anchor", "middle")
+      .attr("font-family", "var(--mono)")
+      .attr("font-size", "7.8px")
+      .attr("font-weight", "600")
+      .attr("fill", sub.valor == null ? "#8A7F70" : "#244363")
+      .text(sub.valor != null ? sub.valor : "Ø");
+
+    if (tooltipEl) {
+      sg.append("rect")
+        .attr("x", sx - 5)
+        .attr("y", sy0 - 3)
+        .attr("width", 10)
+        .attr("height", subLen + 14)
+        .attr("fill", "transparent")
+        .style("cursor", "crosshair")
+        .on("mouseenter", (event) => {
+          const lvl = sub.nivel ?? depth + 1;
+          const clasif = sub.clasificacion ? ` · ${sub.clasificacion}` : "";
+          const estVal = fmtEstadoValor(sub.estado_valor);
+          const estCol = fmtEstadoColor(sub.estado_color);
+          tooltipEl.style.opacity = "1";
+          tooltipEl.innerHTML = `
+            <div class="tt-head">${ficha.codigo_kh} · Rama #${sub.posicion ?? si + 1} (de #${parentPosLabel}, nivel ${lvl}${clasif})</div>
+            <div><strong>Valor:</strong> ${sub.valor != null ? sub.valor : "Vacío (no suma)"}${estVal ? ` · ${estVal}` : ""}</div>
+            <div><strong>Color:</strong> <span class="swatch" style="background:${subCol.hex}"></span> ${subCol.label}${estCol ? ` · ${estCol}` : ""}</div>
+            <div><strong>Grupo padre:</strong> ${sub.grupo || parentCord.grupo}</div>
+          `;
+          moveTooltip(event, tooltipEl);
+        })
+        .on("mousemove", (event) => moveTooltip(event, tooltipEl))
+        .on("mouseleave", () => { tooltipEl.style.opacity = "0"; });
+    }
+
+    if (sub.hijas?.length) {
+      drawSubsidiaries(gSubLayer, sub, `${parentPosLabel}.${sub.posicion ?? si + 1}`, sx, 0, sy0, subLen, cordStep, ficha, tooltipEl, depth + 1);
+    }
+  });
 }
 
 export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null, lengthMode = "valor" } = {}) {
@@ -479,6 +580,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
 
   // Cuerdas colgantes
   const cordsG = viewport.append("g").attr("filter", compact ? null : "url(#quipu-shadow)");
+  const cordMeta = [];
   ficha.cuerdas.forEach((c, i) => {
     const cx = xScale(i);
     const col = ascherColor(c.color);
@@ -488,6 +590,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
       : (isNull ? (compact ? 16 : 26) : lenScale(c.valor));
     const strokeW = compact ? Math.max(1.4, Math.min(2.8, cordStep * 0.42)) : Math.max(2.1, Math.min(4.4, cordStep * 0.36));
     const drift = Math.sin(i * 1.7 + 0.4) * (compact ? 0.9 : 2.1);
+    cordMeta.push({ c, i, cx, drift, len });
     const p1 = { x: cx + drift * 0.35, y: mainY + len * 0.55 };
     const p2 = { x: cx + drift, y: mainY + len };
     const pathD = `M ${cx} ${mainY} Q ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
@@ -606,6 +709,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
             const estCol = fmtEstadoColor(c.estado_color);
             const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
             const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
+            const subTxt = c.hijas?.length ? `<div><strong>Subsidiarias:</strong> ${c.hijas.length} (${c.hijas.map(h => h.valor ?? "Ø").join(", ")})</div>` : "";
             const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
             tooltipEl.style.opacity = "1";
             tooltipEl.innerHTML = `
@@ -615,6 +719,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
               ${longTxt}
               <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
               <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos != null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
+              ${subTxt}
               ${incTxt}
             `;
             moveTooltip(event, tooltipEl);
@@ -637,6 +742,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
           const estCol = fmtEstadoColor(c.estado_color);
           const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
           const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
+          const subTxt = c.hijas?.length ? `<div><strong>Subsidiarias:</strong> ${c.hijas.length} (${c.hijas.map(h => h.valor ?? "Ø").join(", ")})</div>` : "";
           const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
           tooltipEl.style.opacity = "1";
           tooltipEl.innerHTML = `
@@ -645,6 +751,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
             ${longTxt}
             <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
             <div><strong>Grupo:</strong> ${c.grupo}</div>
+            ${subTxt}
             ${incTxt}
           `;
           moveTooltip(event, tooltipEl);
@@ -655,6 +762,13 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   });
 
   if (compact) return null;
+
+  const subsG = viewport.append("g").attr("class", "subs-layer");
+  cordMeta.forEach(({ c, i, cx, drift, len }) => {
+    if (c.hijas?.length) {
+      drawSubsidiaries(subsG, c, c.posicion ?? i + 1, cx, drift, mainY, len, cordStep, ficha, tooltipEl, 1);
+    }
+  });
 
   const zoom = d3.zoom()
     .scaleExtent([0.75, 8])
