@@ -81,11 +81,15 @@ Fichas que pasan con cada combinación de umbrales:
 Con cualquier combinación, los quipus de números redondos son entre el 1 % y el 6 % del corpus. Este rasgo no depende del orden de las cuerdas, así que **no se valida con mezclas**: se valida comparando contra el resto del corpus.
 
 ### Paso 2 del embudo: revisión visual frente a Huánuco
-Página `/fichas` de la demo: cada una de las 13 fichas dibujada debajo de Huánuco (`npm run fichas` → `public/fichas.json`), con una tabla de rasgos de forma calculados por código (`rasgosForma` en `core.js`: grupos, pares de valores iguales seguidos, grupos con la misma suma, un grupo igual a la suma de dos grupos seguidos, cierre con dos cuerdas sueltas iguales) y una nota de revisión.
+Página `/fichas` de la demo: las 13 fichas dibujadas debajo de Huánuco y **ordenadas según la regla oficial** (`npm run fichas` → `public/fichas.json`, mismo cálculo y semillas que el dashboard, 20,000 mezclas). Cada ficha muestra dos lecturas:
+- **Estadística:** los 6 rasgos de la regla oficial (presente, significativo y q) frente a Huánuco.
+- **Revisión visual:** si ese orden se parece al de Huánuco por las razones correctas, con una conclusión corta.
 
-- Las notas (`notas/revision-paso2.json`) son un **borrador redactado con asistencia de IA** y validado o corregido por el equipo.
-- Publicar las cuerdas de estas 13 fichas fue consultado con la organización (sábado 28). No se publica el resto del corpus.
-- Borrador de clasificación: parecido **alto**: KH0172; **medio**: KH0402, KH0465, KH0387, KH0189; **bajo**: las otras 8.
+Las notas (`notas/revision-paso2.json`) fueron **redactadas con asistencia de IA y deben ser validadas por el equipo**. Publicar las cuerdas de estas 13 fichas fue consultado con la organización (sábado 28); no se publica el resto del corpus.
+
+**Por qué importan las dos lecturas:** la prueba de mezclas detecta orden intencional, pero no dice si es el orden de Huánuco. Ejemplos:
+- **KH0449** (#1 oficial) tiene pares y color significativos, pero sus valores solo usan dígitos 1 y 0 y no muestran dos bloques: es orden real de otro tipo de registro.
+- **KH0172** (#4 oficial) coincide en ambas lecturas (sumas repetidas; G1 = 1,000 = 500 + 500; grupos en parejas como registros paralelos) y es la candidata más defendible ante un arqueólogo.
 
 ### Pasos 3 y 4: perfil de 6 rasgos, prueba de mezclas y top 5
 Verificado con **2,000 y 20,000 mezclas**: el top 5 es idéntico en ambos casos.
