@@ -1,11 +1,14 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Quipu · Paso 2 — Huánuco frente a cada candidata">
+<Base title="Quipu · Huánuco frente a cada candidata">
   <p><a href="/">← Volver al resumen</a></p>
-  <h1>Paso 2: Huánuco frente a cada candidata</h1>
-  <p class="lead">Las 13 fichas que pasaron el filtro de números redondos, cada una dibujada debajo del modelo de Huánuco,
-    con la misma lógica: una línea vertical por cuerda, en su orden registrado, separadas por grupos, y la suma de cada grupo debajo.</p>
+  <h1>Huánuco frente a cada candidata</h1>
+  <p class="lead">Las 13 fichas que pasaron el filtro de números redondos, ordenadas según la <b>regla oficial de 6 rasgos</b>
+    (congelada el 28 nov a las 10:08) y dibujadas debajo del modelo de Huánuco. Cada ficha tiene dos lecturas:
+    la <b>estadística</b> dice qué rasgos no son azar; la <b>revisión visual</b> dice si ese orden se parece al de Huánuco por las razones correctas.</p>
+  <p class="nota">Dos hallazgos generales: el rasgo central de Huánuco, <b>dos bloques equilibrados, no es significativo en ninguna ficha</b>
+    (aparece también por azar), y el cierre con dos cuerdas finales iguales no aparece en ninguna. Ninguna ficha reproduce la firma completa.</p>
   <p class="nota">Lectura del dibujo: el largo de cada cuerda está en escala logarítmica (para que quepan valores de 1 a 40,000).
     Línea punteada = cuerda sin valor registrado (no es cero). Pasa el cursor sobre una cuerda para ver su color (código Ascher).
     Una suma con * incluye cuerdas sin valor. Huánuco: solo cuerdas de nivel 1, como el corpus; grupos según el diagrama de Open Quipu (distancias ilustrativas).</p>
@@ -25,6 +28,9 @@ import Base from "../layouts/Base.astro";
   .etq{font-size:13px;color:#555;margin:10px 0 0}
   table.rasgos td,table.rasgos th{text-align:left}
   .card .notatxt{line-height:1.5;font-size:15px}
+  .of{background:#e8eefc;color:#22408a}
+  .sig{color:#1e6b34;font-weight:700}.pres{color:#555}.aus{color:#aaa}
+  .concl{font-size:15px;font-weight:600;margin:6px 0 0}
 </style>
 
 <script>
@@ -85,28 +91,29 @@ import Base from "../layouts/Base.astro";
     $("aviso").textContent = d.aviso;
     const h = d.huanuco, hr = h.rasgos;
     const svgH = dibujar(h.cuerdas, h.bloques);
-    $("lista").innerHTML = d.candidatas.map((c: any, i: number) => {
-      const r = c.rasgos;
+    const marca = (x: any) => x.sig ? `<span class="sig">Significativo (q = ${x.q})</span>`
+      : x.presente ? `<span class="pres">Presente, no significativo (q = ${x.q})</span>` : `<span class="aus">No presente</span>`;
+    $("lista").innerHTML = d.candidatas.map((c: any) => {
+      const r = c.rasgos, o = c.oficial;
+      const filas = o.rasgos.map((x: any, k: number) => {
+        const hp = h.rasgosOficiales[k].presente;
+        return `<tr><td>${x.label}</td><td>${hp ? "Presente" : "No presente"}</td><td>${marca(x)}</td></tr>`;
+      }).join("");
       return `<div class="card">
-        <h2>${i + 1}. ${c.codigo_kh} <span style="font-weight:400;color:#666">(${c.codigo_qu})</span>
-          <span class="tag ${c.revision.parecido}">Parecido: ${c.revision.parecido}</span></h2>
-        <p class="etq">Modelo: ${h.nombre}</p>
+        <h2>${o.rank}. ${c.codigo_kh} <span style="font-weight:400;color:#666">(${c.codigo_qu})</span>
+          <span class="tag of">Oficial #${o.rank} · ${o.nSig}/6 significativos · ${o.nPresentes}/6 presentes</span>
+          <span class="tag ${c.revision.parecido}">Revisión visual: ${c.revision.parecido}</span></h2>
+        ${c.revision.conclusion ? `<p class="concl">${c.revision.conclusion}</p>` : ""}
+        <p class="etq">Modelo: ${h.nombre} · cumple ${h.nPresentes}/6 rasgos</p>
         <div class="scroll">${svgH}</div>
         <p class="etq">Candidata: ${c.codigo_kh} · ${r.cuerdas} cuerdas · ${r.grupos} grupos · ${Math.round(c.porcentajeRedondos * 100)} % redondos</p>
         <div class="scroll">${dibujar(c.cuerdas)}</div>
         <table class="rasgos">
-          <thead><tr><th>Rasgo</th><th>Huánuco</th><th>${c.codigo_kh}</th></tr></thead>
-          <tbody>
-            ${fila("Cuerdas / grupos", `${hr.cuerdas} / ${hr.grupos}`, `${r.cuerdas} / ${r.grupos}`)}
-            ${fila("Cuerdas sin valor", hr.vacias, r.vacias)}
-            ${fila("% números redondos", Math.round(hr.pctRedondos * 100) + " %", Math.round(r.pctRedondos * 100) + " %")}
-            ${fila("Pares de valores iguales seguidos", hr.paresIguales, r.paresIguales)}
-            ${fila("Grupos con la misma suma", lista(hr.sumasRepetidas), lista(r.sumasRepetidas))}
-            ${fila("Un grupo = suma de dos grupos seguidos", lista(hr.jerarquias), lista(r.jerarquias))}
-            ${fila("Cierre con dos cuerdas sueltas iguales", hr.cierreParFinal ? "Sí" : "No", r.cierreParFinal ? "Sí" : "No")}
-          </tbody>
+          <thead><tr><th>Rasgo de la regla oficial</th><th>Huánuco</th><th>${c.codigo_kh} (${o.nMezclas.toLocaleString("es-PE")} mezclas)</th></tr></thead>
+          <tbody>${filas}</tbody>
         </table>
-        <p class="notatxt"><b>Nota de revisión (borrador):</b> ${c.revision.nota}</p>
+        <p class="notatxt"><b>Lectura combinada:</b> ${c.revision.lectura ?? ""}</p>
+        <p class="notatxt"><b>Revisión visual:</b> ${c.revision.nota}</p>
       </div>`;
     }).join("");
   }
