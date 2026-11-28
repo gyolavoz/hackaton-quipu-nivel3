@@ -254,6 +254,7 @@ import Base from "../layouts/Base.astro";
               </div>
               <div style="display:flex;align-items:center;gap:0.35rem;flex-shrink:0" class="no-print">
                 <div class="zoom-controls">
+                  <button class="zoom-btn" id="btn-show-subs" title="Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)">Ramas: Sí</button>
                   <button class="zoom-btn" id="btn-length-mode" title="Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)">Largo: Valor</button>
                 </div>
                 <div class="zoom-controls" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
@@ -367,6 +368,7 @@ import Base from "../layouts/Base.astro";
     import {
       parseCSV,
       buildFichas,
+      mergeSubsidiaries,
       filtroNumerosRedondos,
       tablaSensibilidad,
       evaluarFormaHuanuco,
@@ -402,6 +404,7 @@ import Base from "../layouts/Base.astro";
       activeView: "dashboard",
       activeRightChart: "control",
       lengthMode: "valor",
+      showSubs: true,
       quipuZoom: null,
     };
 
@@ -612,7 +615,7 @@ import Base from "../layouts/Base.astro";
       $("selected-meta").textContent =
         `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas${subTxt} · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
 
-      const hasRealLen = f.cuerdas.some(c => c.longitud_cm !== null && c.longitud_cm > 0);
+      const hasRealLen = f.cuerdas.some(c => c.longitud_cm != null && c.longitud_cm > 0);
       const lenBtn = $("btn-length-mode");
       const effLenMode = hasRealLen ? state.lengthMode : "valor";
       lenBtn.disabled = !hasRealLen;
@@ -622,10 +625,23 @@ import Base from "../layouts/Base.astro";
         ? "Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)"
         : "Sin longitud_cm registrada en esta ficha";
 
+      const hasSubs = (f.nSubsidiarias || 0) > 0;
+      const subsBtn = $("btn-show-subs");
+      const effShowSubs = hasSubs && state.showSubs;
+      subsBtn.disabled = !hasSubs;
+      subsBtn.classList.toggle("active", effShowSubs);
+      subsBtn.textContent = hasSubs
+        ? (state.showSubs ? `Ramas (${f.nSubsidiarias})` : "Ramas: No")
+        : "Sin ramas";
+      subsBtn.title = hasSubs
+        ? "Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)"
+        : "Esta ficha no tiene cuerdas subsidiarias registradas";
+
       state.quipuZoom = renderQuipuD3(stageEl, f, ev, {
         compact: false,
         tooltipEl,
         lengthMode: effLenMode,
+        showSubs: effShowSubs,
         onZoomChange: (k) => {
           $("btn-zoom-reset").textContent = `${Math.round(k * 100)}%`;
         },
@@ -906,6 +922,20 @@ import Base from "../layouts/Base.astro";
         const src = res.headers.get("X-CSV-Source") || "data/quipus_hackathon.csv";
         const text = await res.text();
         loadCsvText(text, src);
+
+        // Enlaza subsidiarias reales de Medium (si está disponible localmente en dev)
+        try {
+          const medRes = await fetch("/__local_data/medium_cords.csv", { cache: "no-store" });
+          if (medRes.ok) {
+            const linked = mergeSubsidiaries(state.allFichas, parseCSV(await medRes.text()));
+            if (linked > 0) {
+              $("csv-source-detail").textContent = `${src} + ${linked.toLocaleString("es-PE")} ramas (Medium)`;
+              renderPaso2();
+            }
+          }
+        } catch {
+          // Opcional: si no está en dev, el visualizador funciona igual sin ramas de Medium
+        }
       } catch {
         $("status-dot").className = "dot err";
         $("status-text").textContent = "Sin CSV cargado";
@@ -920,6 +950,10 @@ import Base from "../layouts/Base.astro";
 
     $("btn-run-worker").addEventListener("click", () => runWorker());
     $("p4-mezclas").addEventListener("change", () => runWorker());
+    $("btn-show-subs").addEventListener("click", () => {
+      state.showSubs = !state.showSubs;
+      renderPaso2();
+    });
     $("btn-length-mode").addEventListener("click", () => {
       state.lengthMode = state.lengthMode === "valor" ? "cm" : "valor";
       renderPaso2();

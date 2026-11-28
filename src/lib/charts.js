@@ -352,7 +352,7 @@ function drawSubsidiaries(gSubLayer, parentCord, parentPosLabel, px, drift, main
   });
 }
 
-export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null, lengthMode = "valor" } = {}) {
+export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null, lengthMode = "valor", showSubs = true } = {}) {
   const el = typeof container === "string" ? document.querySelector(container) : container;
   if (!el) return null;
   el.innerHTML = "";
@@ -763,12 +763,14 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
 
   if (compact) return null;
 
-  const subsG = viewport.append("g").attr("class", "subs-layer");
-  cordMeta.forEach(({ c, i, cx, drift, len }) => {
-    if (c.hijas?.length) {
-      drawSubsidiaries(subsG, c, c.posicion ?? i + 1, cx, drift, mainY, len, cordStep, ficha, tooltipEl, 1);
-    }
-  });
+  if (showSubs) {
+    const subsG = viewport.append("g").attr("class", "subs-layer");
+    cordMeta.forEach(({ c, i, cx, drift, len }) => {
+      if (c.hijas?.length) {
+        drawSubsidiaries(subsG, c, c.posicion ?? i + 1, cx, drift, mainY, len, cordStep, ficha, tooltipEl, 1);
+      }
+    });
+  }
 
   const zoom = d3.zoom()
     .scaleExtent([0.75, 8])

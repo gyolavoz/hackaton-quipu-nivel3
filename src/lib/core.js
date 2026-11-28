@@ -168,6 +168,74 @@ export function buildFichas(rows) {
   return fichas;
 }
 
+/** Enlaza cuerdas subsidiarias (niveles 2 y 3 de Medium) sobre fichas ya cargadas sin alterar nivel 1. */
+export function mergeSubsidiaries(fichas, mediumRows) {
+  const lvl1ByUid = new Map();
+  for (const f of fichas) {
+    for (const c of f.cuerdas) {
+      if (c.uid) lvl1ByUid.set(c.uid, { cord: c, ficha: f });
+    }
+  }
+
+  const subByUid = new Map();
+  const pending = [];
+  for (const r of mediumRows) {
+    const nivel = toNumOrNull(r.nivel ?? r.okr_level) ?? 1;
+    const rawParent = r.parent_cord_id || r.cuerda_padre_uid || "";
+    const parent_uid = (rawParent && rawParent !== "NULL") ? rawParent : null;
+    if (nivel <= 1 && !parent_uid) continue;
+
+    const uid = r.cuerda_uid ?? r.cord_id ?? "";
+    if (!uid || subByUid.has(uid)) continue;
+    const rawPos = r.posicion ?? r.recorded_order ?? "";
+    const rawVal = r.valor ?? r.total_value ?? "";
+    const rawColor = r.color ?? r.color_pattern ?? "";
+    const rawGrupo = r.grupo_uid ?? r.okr_group_id ?? "";
+
+    const sub = {
+      uid,
+      nivel: nivel > 1 ? nivel : 2,
+      parent_uid,
+      clasificacion: (r.okr_classification && r.okr_classification !== "NULL") ? r.okr_classification : (r.clasificacion || ""),
+      posicion: toNumOrNull(rawPos),
+      color: (rawColor && rawColor !== "NULL") ? rawColor : null,
+      estado_color: r.estado_color ?? r.color_status ?? "",
+      valor: toNumOrNull(rawVal),
+      estado_valor: r.estado_valor ?? r.value_status ?? "",
+      grupo: (rawGrupo && rawGrupo !== "NULL") ? rawGrupo : "",
+      hijas: [],
+    };
+    subByUid.set(uid, { cord: sub, ficha: null });
+    pending.push(sub);
+  }
+
+  let linked = 0;
+  // Dos pasadas para asegurar enlace de nivel 2 y luego nivel 3 aunque vengan desordenadas
+  for (let pass = 0; pass < 2; pass++) {
+    for (const sub of pending) {
+      if (!sub.parent_uid) continue;
+      const meta = subByUid.get(sub.uid);
+      if (meta.ficha) continue;
+      const parentMeta = lvl1ByUid.get(sub.parent_uid) || subByUid.get(sub.parent_uid);
+      if (!parentMeta || !parentMeta.ficha || parentMeta.cord === sub) continue;
+      if (!parentMeta.cord.hijas) parentMeta.cord.hijas = [];
+      if (!parentMeta.cord.hijas.some(h => h.uid === sub.uid)) {
+        parentMeta.cord.hijas.push(sub);
+        if (!sub.grupo) sub.grupo = parentMeta.cord.grupo;
+        meta.ficha = parentMeta.ficha;
+        linked += 1;
+      }
+    }
+  }
+
+  const countSubs = (arr) => arr.reduce((acc, c) => acc + 1 + (c.hijas?.length ? countSubs(c.hijas) : 0), 0);
+  for (const f of fichas) {
+    sortCuerdas(f.cuerdas);
+    f.nSubsidiarias = f.cuerdas.reduce((acc, c) => acc + (c.hijas?.length ? countSubs(c.hijas) : 0), 0);
+  }
+  return linked;
+}
+
 // ---------- Regla v0 ----------
 // Para una secuencia de valores (con nulls), busca el mejor corte en dos bloques contiguos.
 // Los nulls no suman (no son cero): se cuentan aparte y el bloque reporta cuántos tiene.
