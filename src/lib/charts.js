@@ -22,6 +22,7 @@ const ASCHER_MAP = {
   PR: { hex: "#6E4968", name: "Púrpura" },
   PB: { hex: "#6A4E5A", name: "Púrpura amarronado" },
   B:  { hex: "#385673", name: "Azul" },
+  BL: { hex: "#385673", name: "Azul" },
   BG: { hex: "#4E746F", name: "Azul verdoso" },
   GG: { hex: "#587450", name: "Verde" },
   G:  { hex: "#6E7F6B", name: "Gris verdoso" },

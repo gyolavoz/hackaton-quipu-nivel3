@@ -13,6 +13,7 @@ self.onmessage = (event) => {
       codigo_qu: f.codigo_qu,
       codigo_kh: f.codigo_kh,
       alias: f.alias,
+      esReferencia: Boolean(f.esReferencia),
       n: f.n,
       grupos: f.grupos ? f.grupos.length : 1,
       ...r,
@@ -20,9 +21,20 @@ self.onmessage = (event) => {
     self.postMessage({ type: "progress", runId, done: i + 1, total });
   }
 
-  const q = benjaminiHochberg(raw.map(r => r.p));
-  raw.forEach((r, i) => { r.q = q[i]; });
-  raw.sort((a, b) => b.puntaje - a.puntaje || a.p - b.p);
+  // Benjamini-Hochberg solo sobre las fichas del corpus arqueológico (excluye la referencia QU1001)
+  const corpusIdx = [];
+  const corpusPs = [];
+  raw.forEach((r, i) => {
+    if (!r.esReferencia) {
+      corpusIdx.push(i);
+      corpusPs.push(r.p);
+    } else {
+      r.q = null;
+    }
+  });
+  const qCorpus = benjaminiHochberg(corpusPs);
+  corpusIdx.forEach((origI, j) => { raw[origI].q = qCorpus[j]; });
 
+  raw.sort((a, b) => b.puntaje - a.puntaje || a.p - b.p);
   self.postMessage({ type: "done", runId, resultados: raw });
 };

@@ -137,39 +137,70 @@ function splitValoresPorGrupos(valores, groupSizes, { cola = 0, minBloque = 1 } 
   const bodyLen = Math.max(0, n - cola);
   const tailA = cola === 2 && n >= 2 ? (valores[n - 2] ?? 0) : 0;
   const tailB = cola === 2 && n >= 2 ? (valores[n - 1] ?? 0) : 0;
+  const tailVacA = cola === 2 && n >= 2 && valores[n - 2] === null ? 1 : 0;
+  const tailVacB = cola === 2 && n >= 2 && valores[n - 1] === null ? 1 : 0;
 
-  // Construye sumas y posiciones de fin de cada grupo dentro del cuerpo
+  // Construye sumas, vacíos y posiciones de fin de cada grupo dentro del cuerpo
   const bodyGroupSums = [];
+  const bodyGroupNulls = [];
   const bodyGroupEnds = [];
   let cursor = 0;
   for (const sz of groupSizes) {
     if (cursor >= bodyLen) break;
     const end = Math.min(bodyLen, cursor + sz);
     let sum = 0;
-    for (let k = cursor; k < end; k++) sum += valores[k] ?? 0;
+    let nulls = 0;
+    for (let k = cursor; k < end; k++) {
+      if (valores[k] === null) nulls++;
+      else sum += valores[k];
+    }
     bodyGroupSums.push(sum);
+    bodyGroupNulls.push(nulls);
     bodyGroupEnds.push(end);
     cursor = end;
   }
 
   if (bodyGroupSums.length >= 2 * minBloque && bodyGroupSums.length >= 2) {
     const pref = [0];
-    for (const s of bodyGroupSums) pref.push(pref[pref.length - 1] + s);
+    const prefNulls = [0];
+    for (let j = 0; j < bodyGroupSums.length; j++) {
+      pref.push(pref[pref.length - 1] + bodyGroupSums[j]);
+      prefNulls.push(prefNulls[prefNulls.length - 1] + bodyGroupNulls[j]);
+    }
     const total = pref[pref.length - 1];
-    let best = { desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, A: 0, B: 0, porGrupos: true };
+    const totalNulls = prefNulls[prefNulls.length - 1];
+    let best = {
+      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1,
+      A: 0, B: 0, vaciosA: 0, vaciosB: 0, porGrupos: true,
+    };
     for (let i = minBloque; i <= bodyGroupSums.length - minBloque; i++) {
       const A = pref[i] + tailA, B = total - pref[i] + tailB;
       if (A + B === 0) continue;
       const d = Math.abs(A - B) / (A + B);
       if (d < best.desbalance) {
-        best = { desbalance: d, corteGrupo: i, corteCuerda: bodyGroupEnds[i - 1], A, B, porGrupos: true };
+        best = {
+          desbalance: d,
+          corteGrupo: i,
+          corteCuerda: bodyGroupEnds[i - 1],
+          A,
+          B,
+          vaciosA: prefNulls[i] + tailVacA,
+          vaciosB: (totalNulls - prefNulls[i]) + tailVacB,
+          porGrupos: true,
+        };
       }
     }
     return best;
   }
 
   const res = scoreDosBloques(valores, { cola, minBloque: 3 });
-  return { ...res, corteGrupo: -1, corteCuerda: res.corte, porGrupos: false };
+  let vaciosA = tailVacA;
+  let vaciosB = tailVacB;
+  if (res.corte > 0) {
+    for (let k = 0; k < res.corte; k++) if (valores[k] === null) vaciosA++;
+    for (let k = res.corte; k < bodyLen; k++) if (valores[k] === null) vaciosB++;
+  }
+  return { ...res, corteGrupo: -1, corteCuerda: res.corte, vaciosA, vaciosB, porGrupos: false };
 }
 
 export function scoreDosBloquesPorGrupos(fichaOrGrupos, { cola = 0, minBloque = 1 } = {}) {
@@ -181,19 +212,71 @@ export function scoreDosBloquesPorGrupos(fichaOrGrupos, { cola = 0, minBloque = 
   return splitValoresPorGrupos(valores, groupSizes, { cola, minBloque });
 }
 
+// ---------- Patrón de color intra-grupo (códigos Ascher) ----------
+function primaryColorToken(code) {
+  if (!code) return null;
+  const m = String(code).toUpperCase().match(/[A-Z]{1,2}/);
+  return m ? m[0] : null;
+}
+
+function evaluarColorPorGrupos(colores, groupSizes) {
+  const tokens = colores.map(primaryColorToken);
+  const conColor = tokens.filter(Boolean).length;
+  if (conColor < 2) return { scoreColor: 0, conColor };
+
+  let cursor = 0;
+  let weightedSum = 0;
+  let totalColoredInGroups = 0;
+
+  for (const sz of groupSizes) {
+    const slice = tokens.slice(cursor, cursor + sz).filter(Boolean);
+    cursor += sz;
+    if (slice.length >= 2) {
+      const counts = new Map();
+      let maxFreq = 0;
+      for (const tok of slice) {
+        const next = (counts.get(tok) || 0) + 1;
+        counts.set(tok, next);
+        if (next > maxFreq) maxFreq = next;
+      }
+      weightedSum += maxFreq;
+      totalColoredInGroups += slice.length;
+    }
+  }
+
+  if (totalColoredInGroups > 0 && groupSizes.length >= 2) {
+    return { scoreColor: weightedSum / totalColoredInGroups, conColor };
+  }
+
+  let adjTotal = 0;
+  let adjSame = 0;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (tokens[i] && tokens[i + 1]) {
+      adjTotal++;
+      if (tokens[i] === tokens[i + 1]) adjSame++;
+    }
+  }
+  return { scoreColor: adjTotal ? adjSame / adjTotal : 0, conColor };
+}
+
 // ---------- Regla compuesta estilo Huánuco (Paso 3 y Paso 4) ----------
 export const DEFAULT_HUANUCO_OPTS = {
   tolBloques: 0.10,
   tolCola: 0.10,
   ignorarVaciosCola: true,
-  wBloques: 50,
-  wPares: 30,
-  wCola: 20,
+  wBloques: 40,
+  wPares: 25,
+  wColor: 20,
+  wCola: 15,
   usarColaEnBloques: false,
 };
 
-export function evaluarValoresEnEstructura(valores, groupSizes, opts = {}) {
+export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
   const cfg = { ...DEFAULT_HUANUCO_OPTS, ...opts };
+  const isObj = items.length > 0 && typeof items[0] === "object" && items[0] !== null;
+  const valores = isObj ? items.map(x => x.valor) : items;
+  const colores = isObj ? items.map(x => x.color ?? null) : [];
+
   const cola = cfg.usarColaEnBloques ? 2 : 0;
   const bloques = splitValoresPorGrupos(valores, groupSizes, { cola, minBloque: 1 });
   const scoreBloques = Number.isFinite(bloques.desbalance)
@@ -202,8 +285,10 @@ export function evaluarValoresEnEstructura(valores, groupSizes, opts = {}) {
 
   const paresIndices = [];
   let conValor = 0;
+  let vaciosTotal = 0;
   for (let i = 0; i < valores.length; i++) {
     if (valores[i] !== null) conValor++;
+    else vaciosTotal++;
     if (i < valores.length - 1 && valores[i] !== null && valores[i] > 0 && valores[i] === valores[i + 1]) {
       paresIndices.push(i);
     }
@@ -211,6 +296,10 @@ export function evaluarValoresEnEstructura(valores, groupSizes, opts = {}) {
   const nPares = paresIndices.length;
   const metaPares = Math.max(2, Math.floor(conValor * 0.25));
   const scorePares = Math.min(1, nPares / metaPares);
+
+  const { scoreColor, conColor } = colores.length
+    ? evaluarColorPorGrupos(colores, groupSizes)
+    : { scoreColor: 0, conColor: 0 };
 
   let colaVals = [];
   if (cfg.ignorarVaciosCola) {
@@ -229,9 +318,10 @@ export function evaluarValoresEnEstructura(valores, groupSizes, opts = {}) {
       : Math.max(0, 1 - desbalanceCola / Math.max(0.01, cfg.tolCola));
   }
 
-  const wSum = cfg.wBloques + cfg.wPares + cfg.wCola;
+  const wColorActive = colores.length ? cfg.wColor : 0;
+  const wSum = cfg.wBloques + cfg.wPares + wColorActive + cfg.wCola;
   const puntaje = wSum > 0
-    ? ((cfg.wBloques * scoreBloques + cfg.wPares * scorePares + cfg.wCola * scoreCola) / wSum) * 100
+    ? ((cfg.wBloques * scoreBloques + cfg.wPares * scorePares + wColorActive * scoreColor + cfg.wCola * scoreCola) / wSum) * 100
     : 0;
 
   return {
@@ -241,19 +331,71 @@ export function evaluarValoresEnEstructura(valores, groupSizes, opts = {}) {
     nPares,
     paresIndices,
     scorePares,
+    scoreColor,
+    conColor,
     colaVals,
     desbalanceCola,
     scoreCola,
+    vaciosA: bloques.vaciosA ?? 0,
+    vaciosB: bloques.vaciosB ?? 0,
+    vaciosTotal,
   };
 }
 
 export function evaluarFormaHuanuco(ficha, opts = {}) {
-  const valores = ficha.cuerdas.map(c => c.valor);
+  const items = ficha.cuerdas.map(c => ({ valor: c.valor, color: c.color }));
   const groupSizes = (ficha.grupos && ficha.grupos.length)
     ? ficha.grupos.map(g => g.cuerdas.length)
-    : [valores.length];
-  return evaluarValoresEnEstructura(valores, groupSizes, opts);
+    : [items.length];
+  return evaluarValoresEnEstructura(items, groupSizes, opts);
 }
+
+// ---------- Ficha de referencia oficial: Modelo de Huánuco (QU1001, 26 cuerdas nivel 1) ----------
+const HUANUCO_RAW = [
+  [1, 400, "W", "G1"], [2, 400, "W:KB", "G1"],
+  [3, 150, "KB", "G2"], [4, 150, "KB", "G2"], [5, 200, "W", "G2"], [6, 200, "W", "G2"],
+  [7, 120, "AB", "G3"], [8, 60, "AB", "G3"], [9, 120, "AB", "G3"], [10, 60, "AB", "G3"], [11, 400, "W", "G3"], [12, 40, "W", "G3"],
+  [13, 240, "AB", "G4"], [14, 40, "W", "G4"], [15, 40, "W", "G4"], [16, 40, "W", "G4"], [17, 60, "W", "G4"], [18, 40, "AB", "G4"], [19, 40, "W", "G4"], [20, 40, "W", "G4"], [21, 40, "W", "G4"],
+  [22, 68, "BL", "G5"], [23, 40, "GG", "G5"], [24, 40, "GG", "G5"],
+  [25, 500, "W", "G6"],
+  [26, 500, "W:KB", "G7"],
+];
+
+export const HUANUCO_REF = (() => {
+  const cuerdas = HUANUCO_RAW.map(([posicion, valor, color, grupo]) => ({
+    uid: `huanuco:cord:${posicion}`,
+    posicion,
+    color,
+    valor,
+    estado_valor: "available",
+    grupo,
+    grupo_ordinal: Number(grupo.slice(1)),
+    posicion_cm: null,
+    n_nudos: null,
+  }));
+  const grupos = [];
+  cuerdas.forEach((c, i) => {
+    const last = grupos[grupos.length - 1];
+    if (!last || last.id !== c.grupo) {
+      grupos.push({ id: c.grupo, index: grupos.length, inicio: i, fin: i, cuerdas: [c], suma: c.valor, conValor: 1 });
+    } else {
+      last.fin = i;
+      last.cuerdas.push(c);
+      last.suma += c.valor;
+      last.conValor += 1;
+    }
+  });
+  return {
+    codigo_qu: "QU1001",
+    codigo_kh: "QU1001-REF",
+    alias: "Huánuco (modelo 1549)",
+    esReferencia: true,
+    cuerdas,
+    grupos,
+    n: cuerdas.length,
+    completitud: 1,
+  };
+})();
 
 // ---------- Prueba de mezclas (Nivel 3) ----------
 // Mezcla las cuerdas DENTRO de la ficha y aplica la misma regla.
@@ -287,24 +429,26 @@ export function pruebaMezclas(valores, opts = {}, { nMezclas = 1000, seed = 42 }
 }
 
 export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed = 42 } = {}) {
-  const valores = ficha.cuerdas.map(c => c.valor);
+  const items = ficha.cuerdas.map(c => ({ valor: c.valor, color: c.color }));
   const groupSizes = (ficha.grupos && ficha.grupos.length)
     ? ficha.grupos.map(g => g.cuerdas.length)
-    : [valores.length];
-  const real = evaluarValoresEnEstructura(valores, groupSizes, opts);
+    : [items.length];
+  const real = evaluarValoresEnEstructura(items, groupSizes, opts);
   const rand = mulberry32(seed);
 
   let igualOMejorPuntaje = 0;
   let igualOMejorBloques = 0;
   let igualOMejorPares = 0;
+  let igualOMejorColor = 0;
   const nulos = [];
   const step = Math.max(1, Math.floor(nMezclas / 300));
 
   for (let k = 0; k < nMezclas; k++) {
-    const ev = evaluarValoresEnEstructura(shuffle(valores, rand), groupSizes, opts);
+    const ev = evaluarValoresEnEstructura(shuffle(items, rand), groupSizes, opts);
     if (ev.puntaje >= real.puntaje - 1e-9) igualOMejorPuntaje++;
     if (ev.bloques.desbalance <= real.bloques.desbalance + 1e-9) igualOMejorBloques++;
     if (ev.nPares >= real.nPares) igualOMejorPares++;
+    if (ev.scoreColor >= real.scoreColor - 1e-9) igualOMejorColor++;
     if (k % step === 0 && nulos.length < 300) nulos.push(ev.puntaje);
   }
 
@@ -313,6 +457,7 @@ export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed =
     p: (1 + igualOMejorPuntaje) / (1 + nMezclas),
     pBloques: (1 + igualOMejorBloques) / (1 + nMezclas),
     pPares: (1 + igualOMejorPares) / (1 + nMezclas),
+    pColor: (1 + igualOMejorColor) / (1 + nMezclas),
     nulos,
     nMezclas,
   };

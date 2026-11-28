@@ -395,6 +395,17 @@ const { title = "Quipu Analytics · Nivel 3 & Nivel 2" } = Astro.props;
     border-color: var(--ink);
     color: #fffdf9;
   }
+  .ficha-chip.ref-chip {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .ficha-chip.ref-chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fffdf9;
+  }
 
   .stage {
     flex: 1;
@@ -616,6 +627,29 @@ const { title = "Quipu Analytics · Nivel 3 & Nivel 2" } = Astro.props;
     gap: 0.5rem;
     padding-bottom: 0.18rem;
     border-bottom: 1px dashed var(--border);
+  }
+  .compare-card {
+    margin-top: 0.85rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.8rem 0.95rem;
+    font-size: 12.5px;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 0.35rem 0.75rem;
+    margin-top: 0.55rem;
+    align-items: center;
+  }
+  .compare-head {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.25rem;
   }
 
   .tooltip {

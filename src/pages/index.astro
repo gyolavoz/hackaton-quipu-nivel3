@@ -74,9 +74,9 @@ import Base from "../layouts/Base.astro";
               <label for="p3-wb">Peso bloques A / B</label>
               <span class="help-tip" tabindex="0" data-tip="Importancia de que los grupos contiguos puedan dividirse en dos mitades (A y B) con sumas parecidas.">?</span>
             </span>
-            <span class="ctrl-val" id="p3-wb-val">50</span>
+            <span class="ctrl-val" id="p3-wb-val">40</span>
           </div>
-          <input id="p3-wb" type="range" min="0" max="100" step="5" value="50" />
+          <input id="p3-wb" type="range" min="0" max="100" step="5" value="40" />
         </div>
         <div class="ctrl-row">
           <div class="ctrl-head">
@@ -94,9 +94,19 @@ import Base from "../layouts/Base.astro";
               <label for="p3-wp">Peso pares seguidos</label>
               <span class="help-tip" tabindex="0" data-tip="Importancia de encontrar pares de cuerdas adyacentes con el mismo valor positivo (ej. 400 y 400).">?</span>
             </span>
-            <span class="ctrl-val" id="p3-wp-val">30</span>
+            <span class="ctrl-val" id="p3-wp-val">25</span>
           </div>
-          <input id="p3-wp" type="range" min="0" max="100" step="5" value="30" />
+          <input id="p3-wp" type="range" min="0" max="100" step="5" value="25" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wcol">Peso patrón de color</label>
+              <span class="help-tip" tabindex="0" data-tip="Coherencia cromática dentro de cada grupo (códigos Ascher), midiendo repetición por grupo sin asumir que un color equivalga siempre a un mismo servicio.">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-wcol-val">20</span>
+          </div>
+          <input id="p3-wcol" type="range" min="0" max="100" step="5" value="20" />
         </div>
         <div class="ctrl-row">
           <div class="ctrl-head">
@@ -104,9 +114,9 @@ import Base from "../layouts/Base.astro";
               <label for="p3-wc">Peso 2 cuerdas finales</label>
               <span class="help-tip" tabindex="0" data-tip="Importancia de que las dos últimas cuerdas tengan valores iguales o muy cercanos (como 500 y 500).">?</span>
             </span>
-            <span class="ctrl-val" id="p3-wc-val">20</span>
+            <span class="ctrl-val" id="p3-wc-val">15</span>
           </div>
-          <input id="p3-wc" type="range" min="0" max="100" step="5" value="20" />
+          <input id="p3-wc" type="range" min="0" max="100" step="5" value="15" />
         </div>
         <div class="ctrl-row">
           <div class="ctrl-head">
@@ -185,10 +195,10 @@ import Base from "../layouts/Base.astro";
         <div class="kpi-card">
           <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
             <span>Evaluadas</span>
-            <span class="help-tip" tabindex="0" data-tip="Total de fichas del corpus que alcanzan el mínimo de cuerdas con valor configurado.">?</span>
+            <span class="help-tip" tabindex="0" data-tip="Fichas del corpus que alcanzan el mínimo de cuerdas con valor. Las restantes se reportan como no evaluables para no forzar resultados.">?</span>
           </div>
           <div class="kpi-val" id="kpi-eval">—</div>
-          <div class="kpi-sub">cumplen mín. cuerdas</div>
+          <div class="kpi-sub" id="kpi-noeval">cumplen mín. cuerdas</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
@@ -283,6 +293,7 @@ import Base from "../layouts/Base.astro";
                     <th>Bloque A / B</th>
                     <th data-sort="desbalance" title="Diferencia relativa |A-B| / (A+B)">Desbal.</th>
                     <th data-sort="nPares" title="Cuerdas adyacentes con el mismo valor positivo">Pares</th>
+                    <th data-sort="scoreColor" title="Coherencia cromática intra-grupo (Ascher)">Color</th>
                     <th data-sort="puntaje" title="Puntaje compuesto de forma (0 a 100)">Puntaje</th>
                     <th data-sort="p" title="Proporción de mezclas aleatorias >= puntaje real">p (azar)</th>
                     <th data-sort="q" title="p-valor ajustado con Benjamini-Hochberg">q (BH)</th>
@@ -323,6 +334,7 @@ import Base from "../layouts/Base.astro";
             </div>
           </div>
           <div class="finalists-grid" id="finalists-grid"></div>
+          <div id="compare-5-6" class="compare-card" hidden></div>
         </div>
       </section>
     </main>
@@ -337,6 +349,8 @@ import Base from "../layouts/Base.astro";
       filtroNumerosRedondos,
       tablaSensibilidad,
       evaluarFormaHuanuco,
+      porcentajeRedondos,
+      HUANUCO_REF,
     } from "../lib/core.js";
     import {
       renderSensibilidadD3,
@@ -352,6 +366,7 @@ import Base from "../layouts/Base.astro";
       allFichas: [],
       totalRows: 0,
       filtered: [],
+      refItem: null,
       selectedKh: null,
       workerRes: new Map(),
       worker: null,
@@ -377,6 +392,7 @@ import Base from "../layouts/Base.astro";
         wBloques: Number($("p3-wb").value),
         tolBloques: Number($("p3-tolb").value) / 100,
         wPares: Number($("p3-wp").value),
+        wColor: Number($("p3-wcol").value),
         wCola: Number($("p3-wc").value),
         tolCola: Number($("p3-tolc").value) / 100,
         ignorarVaciosCola: $("p3-ignorar-vacios").checked,
@@ -393,6 +409,7 @@ import Base from "../layouts/Base.astro";
       $("p3-wb-val").textContent = $("p3-wb").value;
       $("p3-tolb-val").textContent = `${$("p3-tolb").value}%`;
       $("p3-wp-val").textContent = $("p3-wp").value;
+      $("p3-wcol-val").textContent = $("p3-wcol").value;
       $("p3-wc-val").textContent = $("p3-wc").value;
       $("p3-tolc-val").textContent = `${$("p3-tolc").value}%`;
     }
@@ -410,8 +427,9 @@ import Base from "../layouts/Base.astro";
         else if (k === "grupos") { va = a.ficha.grupos.length; vb = b.ficha.grupos.length; }
         else if (k === "desbalance") { va = a.eval.bloques.desbalance; vb = b.eval.bloques.desbalance; }
         else if (k === "nPares") { va = a.eval.nPares; vb = b.eval.nPares; }
+        else if (k === "scoreColor") { va = a.eval.scoreColor; vb = b.eval.scoreColor; }
         else if (k === "p") { va = wa ? wa.p : 1; vb = wb ? wb.p : 1; }
-        else if (k === "q") { va = wa ? wa.q : 1; vb = wb ? wb.q : 1; }
+        else if (k === "q") { va = wa && wa.q !== null ? wa.q : 1; vb = wb && wb.q !== null ? wb.q : 1; }
         else { va = a.eval.puntaje; vb = b.eval.puntaje; }
         return dir * ((va - vb) || 0);
       });
@@ -429,6 +447,7 @@ import Base from "../layouts/Base.astro";
       const evaluadas = evalRow
         ? evalRow.fichasEvaluadas
         : state.allFichas.filter(f => f.cuerdas.filter(c => c.valor !== null).length >= p1.minCuerdas).length;
+      const noEvaluables = Math.max(0, state.allFichas.length - evaluadas);
 
       const passed = filtroNumerosRedondos(state.allFichas, p1).map(item => ({
         ...item,
@@ -436,10 +455,16 @@ import Base from "../layouts/Base.astro";
       }));
       passed.sort((a, b) => b.eval.puntaje - a.eval.puntaje || b.porcentaje - a.porcentaje);
       state.filtered = passed;
+      state.refItem = {
+        ficha: HUANUCO_REF,
+        ...porcentajeRedondos(HUANUCO_REF, p1.base),
+        eval: evaluarFormaHuanuco(HUANUCO_REF, opts),
+      };
 
       $("kpi-corpus").textContent = String(state.allFichas.length);
       $("kpi-cuerdas").textContent = `${state.totalRows.toLocaleString("es-PE")} cuerdas`;
       $("kpi-eval").textContent = String(evaluadas);
+      $("kpi-noeval").textContent = `${noEvaluables} no evaluables (< ${p1.minCuerdas} val.)`;
       $("kpi-pass").textContent = String(passed.length);
       $("kpi-pct").textContent = evaluadas ? `${((passed.length / evaluadas) * 100).toFixed(1)}% del subconjunto` : "0.0%";
 
@@ -453,10 +478,13 @@ import Base from "../layouts/Base.astro";
 
       renderSensibilidadD3("#sensibilidad-d3", tabla, p1.minCuerdas, p1.minPorcentaje);
 
-      if (!passed.length) {
-        state.selectedKh = null;
-      } else if (!passed.some(x => x.ficha.codigo_kh === state.selectedKh)) {
-        state.selectedKh = passed[0].ficha.codigo_kh;
+      const isRefSelected = state.selectedKh === HUANUCO_REF.codigo_kh;
+      if (!isRefSelected) {
+        if (!passed.length) {
+          state.selectedKh = HUANUCO_REF.codigo_kh;
+        } else if (!passed.some(x => x.ficha.codigo_kh === state.selectedKh)) {
+          state.selectedKh = passed[0].ficha.codigo_kh;
+        }
       }
 
       renderAllViews();
@@ -482,14 +510,15 @@ import Base from "../layouts/Base.astro";
     function renderPaso2() {
       const chipsEl = $("ficha-chips");
       const stageEl = $("quipu-d3");
-      if (!state.filtered.length) {
-        chipsEl.innerHTML = `<span class="panel-sub">Ninguna ficha pasa el Paso 1. Ajusta los sliders a la izquierda.</span>`;
-        stageEl.innerHTML = "";
-        $("selected-meta").textContent = "Sin selección";
-        return;
-      }
 
-      chipsEl.innerHTML = state.filtered.map(item => {
+      const refChip = state.refItem
+        ? `<button class="ficha-chip ref-chip ${state.selectedKh === HUANUCO_REF.codigo_kh ? "active" : ""}" data-kh="${HUANUCO_REF.codigo_kh}" title="Ficha de referencia moderna de Huánuco (1549)">
+            <span class="mono">Ref: QU1001</span>
+            <span style="opacity:0.85">${state.refItem.eval.puntaje.toFixed(0)}</span>
+          </button>`
+        : "";
+
+      const corpusChips = state.filtered.map(item => {
         const f = item.ficha;
         const active = f.codigo_kh === state.selectedKh ? "active" : "";
         return `<button class="ficha-chip ${active}" data-kh="${f.codigo_kh}">
@@ -498,12 +527,25 @@ import Base from "../layouts/Base.astro";
         </button>`;
       }).join("");
 
-      const current = state.filtered.find(x => x.ficha.codigo_kh === state.selectedKh) || state.filtered[0];
-      const f = current.ficha;
-      $("selected-meta").textContent =
-        `${f.codigo_qu} / ${f.codigo_kh}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% redondos`;
+      chipsEl.innerHTML = refChip + (corpusChips || `<span class="panel-sub">Ninguna ficha del corpus pasa el filtro actual.</span>`);
 
-      state.quipuZoom = renderQuipuD3(stageEl, f, current.eval, {
+      const current = state.selectedKh === HUANUCO_REF.codigo_kh
+        ? state.refItem
+        : (state.filtered.find(x => x.ficha.codigo_kh === state.selectedKh) || state.refItem);
+
+      if (!current) {
+        stageEl.innerHTML = "";
+        $("selected-meta").textContent = "Sin selección";
+        return;
+      }
+
+      const f = current.ficha;
+      const ev = current.eval;
+      const vacTxt = ev.vaciosTotal > 0 ? ` · vacíos A/B: ${ev.vaciosA}/${ev.vaciosB}` : " · sin vacíos";
+      $("selected-meta").textContent =
+        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
+
+      state.quipuZoom = renderQuipuD3(stageEl, f, ev, {
         compact: false,
         tooltipEl,
         onZoomChange: (k) => {
@@ -515,7 +557,7 @@ import Base from "../layouts/Base.astro";
     function renderPaso3Table() {
       const tb = $("ranking-tb");
       if (!state.filtered.length) {
-        tb.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted)">Sin fichas en el filtro actual.</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted)">Sin fichas en el filtro actual.</td></tr>`;
         return;
       }
 
@@ -527,18 +569,22 @@ import Base from "../layouts/Base.astro";
         const sel = f.codigo_kh === state.selectedKh ? "selected" : "";
         const pctBar = Math.min(100, Math.max(0, ev.puntaje));
         const pTxt = w ? w.p.toFixed(4) : "…";
-        const qBadge = w
+        const qBadge = w && w.q !== null
           ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">${w.q.toFixed(4)}</span>`
           : `<span class="badge warn">—</span>`;
+        const vacMark = ev.vaciosTotal > 0
+          ? `<span class="mono" style="color:var(--accent)" title="Bloques incompletos: ${ev.vaciosA} vacíos en A, ${ev.vaciosB} en B">*</span>`
+          : "";
 
         return `<tr class="${sel}" data-kh="${f.codigo_kh}">
-          <td class="mono"><strong>${f.codigo_qu}</strong> / ${f.codigo_kh}</td>
+          <td class="mono"><strong>${f.codigo_qu}</strong> / ${f.codigo_kh}${vacMark}</td>
           <td>${f.alias || "—"}</td>
           <td>${f.n} <span style="color:var(--muted)">(${item.conValor})</span></td>
           <td>${f.grupos.length}</td>
           <td class="mono">${ev.bloques.A.toLocaleString("es-PE")} / ${ev.bloques.B.toLocaleString("es-PE")}</td>
           <td>${fmtDesbal(ev.bloques.desbalance)}</td>
           <td>${ev.nPares}</td>
+          <td>${Math.round(ev.scoreColor * 100)}%</td>
           <td>
             <div class="score-bar-wrap">
               <div class="score-bar"><i style="width:${pctBar}%"></i></div>
@@ -569,18 +615,23 @@ import Base from "../layouts/Base.astro";
         return;
       }
 
-      $("hist-sub").textContent = `${w.codigo_qu} / ${w.codigo_kh} · ${w.nMezclas.toLocaleString("es-PE")} mezclas aleatorias`;
-      const sig = w.q < 0.05;
-      badgeWrap.innerHTML = `<span class="badge ${sig ? "ok" : "accent"}">${sig ? "Sobrevive (q < 0.05)" : "No supera q < 0.05"}</span>`;
+      $("hist-sub").textContent = `${w.codigo_qu}${w.esReferencia ? "" : ` / ${w.codigo_kh}`} · ${w.nMezclas.toLocaleString("es-PE")} mezclas`;
+      if (w.esReferencia) {
+        badgeWrap.innerHTML = `<span class="badge accent">Referencia (1549)</span>`;
+      } else {
+        const sig = w.q !== null && w.q < 0.05;
+        badgeWrap.innerHTML = `<span class="badge ${sig ? "ok" : "accent"}">${sig ? "Sobrevive (q < 0.05)" : "No supera q < 0.05"}</span>`;
+      }
 
       renderHistogramaD3(histEl, w);
 
-      const colaTxt = w.colaVals.length === 2 ? `${w.colaVals[0]} y ${w.colaVals[1]}` : "sin par final";
+      const qStr = w.q !== null ? w.q.toFixed(4) : "Ref.";
+      const vacStr = w.vaciosTotal > 0 ? `${w.vaciosA} / ${w.vaciosB} (incompleto)` : "0 / 0 (completo)";
       statGrid.innerHTML = `
         <div class="stat-box"><span>Puntaje real</span><strong class="mono">${w.puntaje.toFixed(1)} / 100</strong></div>
-        <div class="stat-box"><span>p global / q (BH)</span><strong class="mono">${w.p.toFixed(4)} / ${w.q.toFixed(4)}</strong></div>
-        <div class="stat-box"><span>p bloques / p pares</span><strong class="mono">${w.pBloques.toFixed(4)} / ${w.pPares.toFixed(4)}</strong></div>
-        <div class="stat-box"><span>Cola final</span><strong class="mono">${colaTxt}</strong></div>
+        <div class="stat-box"><span>p global / q (BH)</span><strong class="mono">${w.p.toFixed(4)} / ${qStr}</strong></div>
+        <div class="stat-box"><span>Color · p(color)</span><strong class="mono">${Math.round(w.scoreColor * 100)}% · ${w.pColor.toFixed(4)}</strong></div>
+        <div class="stat-box"><span>Vacíos A / B</span><strong class="mono">${vacStr}</strong></div>
       `;
     }
 
@@ -594,10 +645,27 @@ import Base from "../layouts/Base.astro";
       });
     }
 
+    function describeDiff5vs6(a, b) {
+      const diffs = [
+        { name: "balance de bloques A/B", delta: (a.eval.scoreBloques - b.eval.scoreBloques) * Number($("p3-wb").value) },
+        { name: "pares iguales seguidos", delta: (a.eval.scorePares - b.eval.scorePares) * Number($("p3-wp").value) },
+        { name: "patrón de color por grupo", delta: (a.eval.scoreColor - b.eval.scoreColor) * Number($("p3-wcol").value) },
+        { name: "similitud de las 2 cuerdas finales", delta: (a.eval.scoreCola - b.eval.scoreCola) * Number($("p3-wc").value) },
+      ].sort((x, y) => y.delta - x.delta);
+      const top = diffs[0];
+      const gap = (a.eval.puntaje - b.eval.puntaje).toFixed(1);
+      if (Number(gap) < 0.05) {
+        return `Empate técnico entre #5 (${a.ficha.codigo_kh}) y #6 (${b.ficha.codigo_kh}); desempata el mayor porcentaje de números redondos (${Math.round(a.porcentaje * 100)}% vs ${Math.round(b.porcentaje * 100)}%).`;
+      }
+      return `#5 (${a.ficha.codigo_kh}) supera a #6 (${b.ficha.codigo_kh}) por +${gap} pts principalmente gracias a su mejor ${top.name}.`;
+    }
+
     function renderPaso5Finalists() {
       const grid = $("finalists-grid");
+      const cmp = $("compare-5-6");
       if (!state.filtered.length) {
         grid.innerHTML = "";
+        cmp.hidden = true;
         return;
       }
       const top5 = state.filtered.slice(0, 5);
@@ -606,7 +674,7 @@ import Base from "../layouts/Base.astro";
         const ev = item.eval;
         const w = state.workerRes.get(f.codigo_kh);
         const colaTxt = ev.colaVals.length === 2 ? `${ev.colaVals[0]} y ${ev.colaVals[1]}` : "sin par final";
-        const badge = w
+        const badge = w && w.q !== null
           ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">p=${w.p.toFixed(4)} · q=${w.q.toFixed(4)}</span>`
           : `<span class="badge warn">calculando…</span>`;
 
@@ -625,9 +693,9 @@ import Base from "../layouts/Base.astro";
             <div class="stage compact-quipu" id="mini-quipu-${f.codigo_kh}"></div>
             <ul class="trait-list">
               <li><span>Números redondos</span><strong>${item.redondos}/${item.conValor} (${Math.round(item.porcentaje * 100)}%)</strong></li>
-              <li><span>Bloques (${f.grupos.length} grupos)</span><strong>${ev.bloques.A.toLocaleString("es-PE")} vs ${ev.bloques.B.toLocaleString("es-PE")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
-              <li><span>Pares iguales seguidos</span><strong>${ev.nPares}</strong></li>
-              <li><span>Últimas 2 cuerdas</span><strong>${colaTxt}</strong></li>
+              <li><span>Bloques (${f.grupos.length} grp)</span><strong>${ev.bloques.A.toLocaleString("es-PE")} vs ${ev.bloques.B.toLocaleString("es-PE")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
+              <li><span>Pares · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}% color</strong></li>
+              <li><span>Cola · Vacíos A/B</span><strong>${colaTxt} · ${ev.vaciosA}/${ev.vaciosB}</strong></li>
             </ul>
             <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
           </article>
@@ -637,19 +705,45 @@ import Base from "../layouts/Base.astro";
       top5.forEach(item => {
         renderQuipuD3($(`mini-quipu-${item.ficha.codigo_kh}`), item.ficha, item.eval, { compact: true });
       });
+
+      if (state.filtered.length >= 6) {
+        const i5 = state.filtered[4];
+        const i6 = state.filtered[5];
+        const w5 = state.workerRes.get(i5.ficha.codigo_kh);
+        const w6 = state.workerRes.get(i6.ficha.codigo_kh);
+        cmp.hidden = false;
+        cmp.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem">
+            <strong>Comparativa #5 vs #6 (frontera de selección)</strong>
+            <span style="color:var(--muted)">${describeDiff5vs6(i5, i6)}</span>
+          </div>
+          <div class="compare-grid mono">
+            <div class="compare-head">Criterio</div>
+            <div class="compare-head">#5 · ${i5.ficha.codigo_qu} / ${i5.ficha.codigo_kh}</div>
+            <div class="compare-head">#6 · ${i6.ficha.codigo_qu} / ${i6.ficha.codigo_kh}</div>
+            <div>Puntaje total</div><div><strong>${i5.eval.puntaje.toFixed(1)} pts</strong></div><div>${i6.eval.puntaje.toFixed(1)} pts</div>
+            <div>Desbalance A/B</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} (${i5.eval.bloques.A}/${i5.eval.bloques.B})</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} (${i6.eval.bloques.A}/${i6.eval.bloques.B})</div>
+            <div>Pares · Color · Vacíos A/B</div><div>${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}% · ${i5.eval.vaciosA}/${i5.eval.vaciosB}</div><div>${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}% · ${i6.eval.vaciosA}/${i6.eval.vaciosB}</div>
+            <div>p / q (BH)</div><div>${w5 ? `${w5.p.toFixed(4)} / ${w5.q.toFixed(4)}` : "…"}</div><div>${w6 ? `${w6.p.toFixed(4)} / ${w6.q.toFixed(4)}` : "…"}</div>
+          </div>
+        `;
+      } else {
+        cmp.hidden = true;
+      }
     }
 
     function runWorker() {
-      if (!state.filtered.length) return;
+      if (!state.filtered.length && !state.refItem) return;
       if (state.worker) state.worker.terminate();
 
       state.runId += 1;
       const myRun = state.runId;
       const nMezclas = Number($("p4-mezclas").value);
       const opts = getPaso3Opts();
+      const payload = [...state.filtered.map(item => item.ficha), HUANUCO_REF];
 
       $("worker-bar").style.width = "0%";
-      $("worker-badge").textContent = `Calculando ${nMezclas.toLocaleString("es-PE")} mezclas (0/${state.filtered.length})…`;
+      $("worker-badge").textContent = `Calculando ${nMezclas.toLocaleString("es-PE")} mezclas (0/${payload.length})…`;
 
       const worker = new Worker(new URL("../lib/worker.js", import.meta.url), { type: "module" });
       state.worker = worker;
@@ -663,7 +757,7 @@ import Base from "../layouts/Base.astro";
         } else if (msg.type === "done") {
           state.workerRes.clear();
           msg.resultados.forEach(r => state.workerRes.set(r.codigo_kh, r));
-          const sig = msg.resultados.filter(r => r.q < 0.05).length;
+          const sig = msg.resultados.filter(r => !r.esReferencia && r.q !== null && r.q < 0.05).length;
           $("kpi-sig").textContent = String(sig);
           $("worker-bar").style.width = "100%";
           $("worker-badge").textContent = `${nMezclas.toLocaleString("es-PE")} mezclas · listo`;
@@ -676,7 +770,7 @@ import Base from "../layouts/Base.astro";
 
       worker.postMessage({
         type: "run",
-        fichas: state.filtered.map(item => item.ficha),
+        fichas: payload,
         opts,
         nMezclas,
         runId: myRun,
@@ -717,7 +811,7 @@ import Base from "../layouts/Base.astro";
     }
 
     // Controles de barra lateral en vivo
-    ["p1-min", "p1-pct", "p1-base", "p3-wb", "p3-tolb", "p3-wp", "p3-wc", "p3-tolc", "p3-ignorar-vacios", "p3-cola-bloques"]
+    ["p1-min", "p1-pct", "p1-base", "p3-wb", "p3-tolb", "p3-wp", "p3-wcol", "p3-wc", "p3-tolc", "p3-ignorar-vacios", "p3-cola-bloques"]
       .forEach(id => $(id).addEventListener("input", () => recomputeLive({ triggerWorker: true })));
 
     $("btn-run-worker").addEventListener("click", () => runWorker());
@@ -735,10 +829,11 @@ import Base from "../layouts/Base.astro";
       $("p1-min").value = "10";
       $("p1-pct").value = "80";
       $("p1-base").value = "10";
-      $("p3-wb").value = "50";
+      $("p3-wb").value = "40";
       $("p3-tolb").value = "10";
-      $("p3-wp").value = "30";
-      $("p3-wc").value = "20";
+      $("p3-wp").value = "25";
+      $("p3-wcol").value = "20";
+      $("p3-wc").value = "15";
       $("p3-tolc").value = "10";
       $("p3-ignorar-vacios").checked = true;
       $("p3-cola-bloques").checked = false;
