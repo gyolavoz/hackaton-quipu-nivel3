@@ -256,6 +256,7 @@ import Base from "../layouts/Base.astro";
                 <div class="zoom-controls">
                   <button class="zoom-btn" id="btn-show-subs" title="Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)">Ramas: Sí</button>
                   <button class="zoom-btn" id="btn-length-mode" title="Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)">Largo: Valor</button>
+                  <a class="zoom-btn" id="btn-photo" target="_blank" rel="noopener noreferrer" hidden style="text-decoration:none">Foto ↗</a>
                 </div>
                 <div class="zoom-controls" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
                   <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
@@ -369,6 +370,7 @@ import Base from "../layouts/Base.astro";
       parseCSV,
       buildFichas,
       mergeSubsidiaries,
+      mergeQuipuMetadata,
       filtroNumerosRedondos,
       tablaSensibilidad,
       evaluarFormaHuanuco,
@@ -612,8 +614,17 @@ import Base from "../layouts/Base.astro";
           : ` · no suman: ${ev.vaciosTotal} [${vacArr.join("/")}]`;
       }
       const subTxt = f.nSubsidiarias > 0 ? ` · ${f.nSubsidiarias} sub.` : "";
-      $("selected-meta").textContent =
-        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas${subTxt} · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
+      const locLabel = f.provenance || (f.museum ? f.museum.split(",")[0] : "");
+      const locTxt = locLabel ? ` · ${locLabel}` : "";
+      const metaEl = $("selected-meta");
+      metaEl.textContent =
+        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas${subTxt} · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}${locTxt}`;
+      metaEl.title = [f.provenance ? `Procedencia: ${f.provenance}` : "", f.museum ? `Museo: ${f.museum}` : ""].filter(Boolean).join(" · ");
+
+      const photoBtn = $("btn-photo");
+      photoBtn.hidden = !f.image_url;
+      photoBtn.href = f.image_url || "#";
+      photoBtn.title = f.image_url ? `Abrir foto real del quipu (${f.codigo_kh}) en Khipu Field Guide` : "";
 
       const hasRealLen = f.cuerdas.some(c => c.longitud_cm != null && c.longitud_cm > 0);
       const lenBtn = $("btn-length-mode");
@@ -810,8 +821,12 @@ import Base from "../layouts/Base.astro";
               <li><span>Pares grp. · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}%</strong></li>
               <li><span>Jerarquía · Sumas rep.</span><strong>${ev.nJerarquia} jer. · ${ev.nSumasRep} rep.</strong></li>
               <li><span>Cierre · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
+              ${(f.provenance || f.museum) ? `<li><span>${f.provenance || "Museo"}</span><strong title="${f.museum || ""}">${f.museum ? f.museum.split(",")[0] : "—"}</strong></li>` : ""}
             </ul>
-            <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
+            <div style="display:flex;gap:0.4rem" class="no-print">
+              <button class="btn" style="flex:1" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
+              ${f.image_url ? `<a class="btn" href="${f.image_url}" target="_blank" rel="noopener noreferrer" title="Abrir foto real en Khipu Field Guide">Ver foto ↗</a>` : ""}
+            </div>
           </article>
         `;
       }).join("");
@@ -923,18 +938,27 @@ import Base from "../layouts/Base.astro";
         const text = await res.text();
         loadCsvText(text, src);
 
-        // Enlaza subsidiarias reales de Medium (si está disponible localmente en dev)
-        try {
-          const medRes = await fetch("/__local_data/medium_cords.csv", { cache: "no-store" });
-          if (medRes.ok) {
-            const linked = mergeSubsidiaries(state.allFichas, parseCSV(await medRes.text()));
-            if (linked > 0) {
-              $("csv-source-detail").textContent = `${src} + ${linked.toLocaleString("es-PE")} ramas (Medium)`;
-              renderPaso2();
-            }
-          }
-        } catch {
-          // Opcional: si no está en dev, el visualizador funciona igual sin ramas de Medium
+        // Enlaza subsidiarias y metadatos (procedencia, museo, foto) de Medium en dev
+        const [medRes, metaRes] = await Promise.allSettled([
+          fetch("/__local_data/medium_cords.csv", { cache: "no-store" }),
+          fetch("/__local_data/medium_quipus.csv", { cache: "no-store" }),
+        ]);
+        let linked = 0;
+        let enriched = 0;
+        if (medRes.status === "fulfilled" && medRes.value.ok) {
+          linked = mergeSubsidiaries(state.allFichas, parseCSV(await medRes.value.text()));
+        }
+        if (metaRes.status === "fulfilled" && metaRes.value.ok) {
+          enriched = mergeQuipuMetadata(state.allFichas, parseCSV(await metaRes.value.text()));
+        }
+        if (linked > 0 || enriched > 0) {
+          const extras = [
+            linked > 0 ? `${linked.toLocaleString("es-PE")} ramas` : "",
+            enriched > 0 ? `${enriched} fichas con museo/foto` : "",
+          ].filter(Boolean).join(" · ");
+          $("csv-source-detail").textContent = `${src} + ${extras}`;
+          renderPaso2();
+          renderPaso5Finalists();
         }
       } catch {
         $("status-dot").className = "dot err";

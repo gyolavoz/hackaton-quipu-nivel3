@@ -236,6 +236,31 @@ export function mergeSubsidiaries(fichas, mediumRows) {
   return linked;
 }
 
+/** Enlaza procedencia, museo y foto de Medium (quipus.csv) por codigo_qu. */
+export function mergeQuipuMetadata(fichas, quipusRows) {
+  const byQu = new Map();
+  for (const r of quipusRows) {
+    const id = r.quipu_id ?? r.codigo_qu ?? "";
+    if (id && !byQu.has(id)) byQu.set(id, r);
+  }
+  const clean = (v) => (v && v !== "NULL" ? String(v).trim() : "");
+  let updated = 0;
+  for (const f of fichas) {
+    const m = byQu.get(f.codigo_qu);
+    if (!m) continue;
+    const museum = clean(m.museum);
+    const provenance = clean(m.provenance);
+    const image_url = clean(m.image_url);
+    const alias = clean(m.alias);
+    if (museum) f.museum = museum;
+    if (provenance) f.provenance = provenance;
+    if (image_url) f.image_url = image_url;
+    if (!f.alias && alias) f.alias = alias;
+    if (museum || provenance || image_url) updated += 1;
+  }
+  return updated;
+}
+
 // ---------- Regla v0 ----------
 // Para una secuencia de valores (con nulls), busca el mejor corte en dos bloques contiguos.
 // Los nulls no suman (no son cero): se cuentan aparte y el bloque reporta cuántos tiene.

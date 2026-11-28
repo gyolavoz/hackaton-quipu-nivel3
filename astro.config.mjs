@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 const LOCAL_FILES = new Map([
   ["/__local_data/quipus_hackathon.csv", { path: fileURLToPath(new URL("./data/quipus_hackathon.csv", import.meta.url)), label: "data/quipus_hackathon.csv" }],
   ["/__local_data/medium_cords.csv", { path: fileURLToPath(new URL("./data/medium_cords.csv", import.meta.url)), label: "data/medium_cords.csv" }],
+  ["/__local_data/medium_quipus.csv", { path: fileURLToPath(new URL("./data/medium_quipus.csv", import.meta.url)), label: "data/medium_quipus.csv" }],
 ]);
 
 function serveLocalCsvInDev() {
