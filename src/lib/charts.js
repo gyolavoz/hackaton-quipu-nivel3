@@ -313,9 +313,14 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     }
   });
 
-  // Línea de corte A | B
-  const cutIdx = evalResult?.bloques?.corteCuerda ?? -1;
-  if (cutIdx > 0 && cutIdx < n) {
+  // Líneas de corte entre K bloques (2, 3 o 4)
+  const rawCortes = evalResult?.bloques?.cortesCuerda;
+  const cortes = Array.isArray(rawCortes) && rawCortes.length
+    ? rawCortes.filter(idx => idx > 0 && idx < n)
+    : ((evalResult?.bloques?.corteCuerda ?? -1) > 0 && evalResult.bloques.corteCuerda < n ? [evalResult.bloques.corteCuerda] : []);
+  const sumas = evalResult?.bloques?.sumas || (evalResult?.bloques ? [evalResult.bloques.A, evalResult.bloques.B] : []);
+
+  cortes.forEach((cutIdx) => {
     const cutX = margin.left + (cutIdx / n) * innerW;
     viewport.append("line")
       .attr("x1", cutX).attr("x2", cutX)
@@ -324,25 +329,24 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
       .attr("stroke", "#9E2A2B")
       .attr("stroke-width", compact ? 1.5 : 2)
       .attr("stroke-dasharray", "5 4");
+  });
 
-    if (!compact) {
+  if (!compact && cortes.length && sumas.length === cortes.length + 1) {
+    const blockNames = ["A", "B", "C", "D"];
+    const blockColors = ["#2D4A68", "#8A621A", "#587450", "#6E4968"];
+    const spans = [0, ...cortes, n];
+    for (let bi = 0; bi < sumas.length; bi++) {
+      const bx0 = margin.left + (spans[bi] / n) * innerW;
+      const bx1 = margin.left + (spans[bi + 1] / n) * innerW;
+      const bMid = (bx0 + bx1) / 2;
       viewport.append("text")
-        .attr("x", Math.max(margin.left + 4, cutX - 8))
+        .attr("x", bMid)
         .attr("y", 14)
-        .attr("text-anchor", "end")
-        .attr("font-size", "11px")
-        .attr("font-weight", "600")
-        .attr("fill", "#2D4A68")
-        .text(`← Bloque A: ${evalResult.bloques.A.toLocaleString("es-PE")}`);
-
-      viewport.append("text")
-        .attr("x", Math.min(baseW - margin.right - 4, cutX + 8))
-        .attr("y", 14)
-        .attr("text-anchor", "start")
-        .attr("font-size", "11px")
-        .attr("font-weight", "600")
-        .attr("fill", "#8A621A")
-        .text(`Bloque B: ${evalResult.bloques.B.toLocaleString("es-PE")} →`);
+        .attr("text-anchor", "middle")
+        .attr("font-size", sumas.length > 2 ? "10px" : "11px")
+        .attr("font-weight", "700")
+        .attr("fill", blockColors[bi] || "#1C1917")
+        .text(`${blockNames[bi]}: ${sumas[bi].toLocaleString("es-PE")}`);
     }
   }
 

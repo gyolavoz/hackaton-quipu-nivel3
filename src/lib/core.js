@@ -132,13 +132,14 @@ export function scoreDosBloques(valores, { cola = 0, minBloque = 3 } = {}) {
   return best;
 }
 
-function splitValoresPorGrupos(valores, groupSizes, { cola = 0, minBloque = 1 } = {}) {
+function splitValoresPorGrupos(valores, groupSizes, { k = 2, cola = 0, minBloque = 1 } = {}) {
   const n = valores.length;
-  const bodyLen = Math.max(0, n - cola);
-  const tailA = cola === 2 && n >= 2 ? (valores[n - 2] ?? 0) : 0;
-  const tailB = cola === 2 && n >= 2 ? (valores[n - 1] ?? 0) : 0;
-  const tailVacA = cola === 2 && n >= 2 && valores[n - 2] === null ? 1 : 0;
-  const tailVacB = cola === 2 && n >= 2 && valores[n - 1] === null ? 1 : 0;
+  const effCola = k === 2 ? cola : 0;
+  const bodyLen = Math.max(0, n - effCola);
+  const tailA = effCola === 2 && n >= 2 ? (valores[n - 2] ?? 0) : 0;
+  const tailB = effCola === 2 && n >= 2 ? (valores[n - 1] ?? 0) : 0;
+  const tailVacA = effCola === 2 && n >= 2 && valores[n - 2] === null ? 1 : 0;
+  const tailVacB = effCola === 2 && n >= 2 && valores[n - 1] === null ? 1 : 0;
 
   // Construye sumas, vacíos y posiciones de fin de cada grupo dentro del cuerpo
   const bodyGroupSums = [];
@@ -150,9 +151,9 @@ function splitValoresPorGrupos(valores, groupSizes, { cola = 0, minBloque = 1 } 
     const end = Math.min(bodyLen, cursor + sz);
     let sum = 0;
     let nulls = 0;
-    for (let k = cursor; k < end; k++) {
-      if (valores[k] === null) nulls++;
-      else sum += valores[k];
+    for (let idx = cursor; idx < end; idx++) {
+      if (valores[idx] === null) nulls++;
+      else sum += valores[idx];
     }
     bodyGroupSums.push(sum);
     bodyGroupNulls.push(nulls);
@@ -160,56 +161,158 @@ function splitValoresPorGrupos(valores, groupSizes, { cola = 0, minBloque = 1 } 
     cursor = end;
   }
 
-  if (bodyGroupSums.length >= 2 * minBloque && bodyGroupSums.length >= 2) {
-    const pref = [0];
-    const prefNulls = [0];
-    for (let j = 0; j < bodyGroupSums.length; j++) {
-      pref.push(pref[pref.length - 1] + bodyGroupSums[j]);
-      prefNulls.push(prefNulls[prefNulls.length - 1] + bodyGroupNulls[j]);
+  if (k === 2) {
+    if (bodyGroupSums.length >= 2 * minBloque && bodyGroupSums.length >= 2) {
+      const pref = [0];
+      const prefNulls = [0];
+      for (let j = 0; j < bodyGroupSums.length; j++) {
+        pref.push(pref[pref.length - 1] + bodyGroupSums[j]);
+        prefNulls.push(prefNulls[prefNulls.length - 1] + bodyGroupNulls[j]);
+      }
+      const total = pref[pref.length - 1];
+      const totalNulls = prefNulls[prefNulls.length - 1];
+      let best = {
+        desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+        A: 0, B: 0, sumas: [0, 0], vaciosA: 0, vaciosB: 0, vacios: [0, 0], k: 2, porGrupos: true,
+      };
+      for (let i = minBloque; i <= bodyGroupSums.length - minBloque; i++) {
+        const A = pref[i] + tailA, B = total - pref[i] + tailB;
+        if (A + B === 0) continue;
+        const d = Math.abs(A - B) / (A + B);
+        if (d < best.desbalance) {
+          const cutCord = bodyGroupEnds[i - 1];
+          const vA = prefNulls[i] + tailVacA;
+          const vB = (totalNulls - prefNulls[i]) + tailVacB;
+          best = {
+            desbalance: d,
+            corteGrupo: i,
+            corteCuerda: cutCord,
+            cortesCuerda: [cutCord],
+            A, B,
+            sumas: [A, B],
+            vaciosA: vA,
+            vaciosB: vB,
+            vacios: [vA, vB],
+            k: 2,
+            porGrupos: true,
+          };
+        }
+      }
+      return best;
     }
-    const total = pref[pref.length - 1];
-    const totalNulls = prefNulls[prefNulls.length - 1];
-    let best = {
-      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1,
-      A: 0, B: 0, vaciosA: 0, vaciosB: 0, porGrupos: true,
+
+    const res = scoreDosBloques(valores, { cola: effCola, minBloque: 3 });
+    let vaciosA = tailVacA;
+    let vaciosB = tailVacB;
+    if (res.corte > 0) {
+      for (let idx = 0; idx < res.corte; idx++) if (valores[idx] === null) vaciosA++;
+      for (let idx = res.corte; idx < bodyLen; idx++) if (valores[idx] === null) vaciosB++;
+    }
+    return {
+      ...res,
+      corteGrupo: -1,
+      corteCuerda: res.corte,
+      cortesCuerda: res.corte > 0 ? [res.corte] : [],
+      sumas: [res.A, res.B],
+      vaciosA,
+      vaciosB,
+      vacios: [vaciosA, vaciosB],
+      k: 2,
+      porGrupos: false,
     };
-    for (let i = minBloque; i <= bodyGroupSums.length - minBloque; i++) {
-      const A = pref[i] + tailA, B = total - pref[i] + tailB;
-      if (A + B === 0) continue;
-      const d = Math.abs(A - B) / (A + B);
-      if (d < best.desbalance) {
-        best = {
-          desbalance: d,
-          corteGrupo: i,
-          corteCuerda: bodyGroupEnds[i - 1],
-          A,
-          B,
-          vaciosA: prefNulls[i] + tailVacA,
-          vaciosB: (totalNulls - prefNulls[i]) + tailVacB,
-          porGrupos: true,
-        };
+  }
+
+  // Partición óptima en K >= 3 bloques contiguos mediante Programación Dinámica
+  const porGrupos = bodyGroupSums.length >= k;
+  const unitSums = porGrupos ? bodyGroupSums : valores.map(v => v ?? 0);
+  const unitNulls = porGrupos ? bodyGroupNulls : valores.map(v => (v === null ? 1 : 0));
+  const unitEnds = porGrupos ? bodyGroupEnds : valores.map((_, idx) => idx + 1);
+  const M = unitSums.length;
+
+  if (M < k || (!porGrupos && M < k * 2)) {
+    return {
+      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+      A: 0, B: 0, sumas: new Array(k).fill(0), vaciosA: 0, vaciosB: 0, vacios: new Array(k).fill(0), k, porGrupos,
+    };
+  }
+
+  const pref = [0];
+  const prefNulls = [0];
+  for (let j = 0; j < M; j++) {
+    pref.push(pref[pref.length - 1] + unitSums[j]);
+    prefNulls.push(prefNulls[prefNulls.length - 1] + unitNulls[j]);
+  }
+  const total = pref[M];
+  if (total === 0) {
+    return {
+      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+      A: 0, B: 0, sumas: new Array(k).fill(0), vaciosA: 0, vaciosB: 0, vacios: new Array(k).fill(0), k, porGrupos,
+    };
+  }
+
+  const target = total / k;
+  const dp = Array.from({ length: k + 1 }, () => new Array(M + 1).fill(Infinity));
+  const prev = Array.from({ length: k + 1 }, () => new Array(M + 1).fill(-1));
+
+  for (let i = 1; i <= M - (k - 1); i++) {
+    dp[1][i] = Math.abs(pref[i] - target);
+    prev[1][i] = 0;
+  }
+
+  for (let b = 2; b <= k; b++) {
+    const startI = b === k ? M : b;
+    const endI = M - (k - b);
+    for (let i = startI; i <= endI; i++) {
+      for (let p = b - 1; p < i; p++) {
+        const cost = dp[b - 1][p] + Math.abs((pref[i] - pref[p]) - target);
+        if (cost < dp[b][i]) {
+          dp[b][i] = cost;
+          prev[b][i] = p;
+        }
       }
     }
-    return best;
   }
 
-  const res = scoreDosBloques(valores, { cola, minBloque: 3 });
-  let vaciosA = tailVacA;
-  let vaciosB = tailVacB;
-  if (res.corte > 0) {
-    for (let k = 0; k < res.corte; k++) if (valores[k] === null) vaciosA++;
-    for (let k = res.corte; k < bodyLen; k++) if (valores[k] === null) vaciosB++;
+  const unitCuts = [];
+  let curr = M;
+  for (let b = k; b >= 2; b--) {
+    const p = prev[b][curr];
+    unitCuts.unshift(p);
+    curr = p;
   }
-  return { ...res, corteGrupo: -1, corteCuerda: res.corte, vaciosA, vaciosB, porGrupos: false };
+
+  const bounds = [0, ...unitCuts, M];
+  const sumas = [];
+  const vacios = [];
+  for (let b = 0; b < k; b++) {
+    sumas.push(pref[bounds[b + 1]] - pref[bounds[b]]);
+    vacios.push(prefNulls[bounds[b + 1]] - prefNulls[bounds[b]]);
+  }
+  const cortesCuerda = unitCuts.map(u => unitEnds[u - 1]);
+
+  return {
+    desbalance: dp[k][M] / total,
+    corteGrupo: porGrupos ? unitCuts[0] : -1,
+    corteCuerda: cortesCuerda[0] ?? -1,
+    cortesCuerda,
+    A: sumas[0] ?? 0,
+    B: sumas[1] ?? 0,
+    sumas,
+    vaciosA: vacios[0] ?? 0,
+    vaciosB: vacios.slice(1).reduce((a, b) => a + b, 0),
+    vacios,
+    k,
+    porGrupos,
+  };
 }
 
-export function scoreDosBloquesPorGrupos(fichaOrGrupos, { cola = 0, minBloque = 1 } = {}) {
+export function scoreDosBloquesPorGrupos(fichaOrGrupos, { k = 2, cola = 0, minBloque = 1 } = {}) {
   const grupos = Array.isArray(fichaOrGrupos) ? fichaOrGrupos : (fichaOrGrupos.grupos ?? []);
   const valores = Array.isArray(fichaOrGrupos)
     ? grupos.flatMap(g => g.cuerdas.map(c => c.valor))
     : fichaOrGrupos.cuerdas.map(c => c.valor);
   const groupSizes = grupos.map(g => g.cuerdas.length);
-  return splitValoresPorGrupos(valores, groupSizes, { cola, minBloque });
+  return splitValoresPorGrupos(valores, groupSizes, { k, cola, minBloque });
 }
 
 // ---------- Patrón de color intra-grupo (códigos Ascher) ----------
@@ -261,6 +364,7 @@ function evaluarColorPorGrupos(colores, groupSizes) {
 
 // ---------- Regla compuesta estilo Huánuco (Paso 3 y Paso 4) ----------
 export const DEFAULT_HUANUCO_OPTS = {
+  nBloques: 2,
   tolBloques: 0.10,
   tolCola: 0.10,
   ignorarVaciosCola: true,
@@ -277,8 +381,8 @@ export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
   const valores = isObj ? items.map(x => x.valor) : items;
   const colores = isObj ? items.map(x => x.color ?? null) : [];
 
-  const cola = cfg.usarColaEnBloques ? 2 : 0;
-  const bloques = splitValoresPorGrupos(valores, groupSizes, { cola, minBloque: 1 });
+  const cola = cfg.nBloques === 2 && cfg.usarColaEnBloques ? 2 : 0;
+  const bloques = splitValoresPorGrupos(valores, groupSizes, { k: cfg.nBloques, cola, minBloque: 1 });
   const scoreBloques = Number.isFinite(bloques.desbalance)
     ? Math.max(0, 1 - bloques.desbalance / Math.max(0.01, cfg.tolBloques))
     : 0;

@@ -66,12 +66,25 @@ import Base from "../layouts/Base.astro";
       <div class="param-group grow-lg">
         <div class="param-group-title">
           <span>Regla por grupos</span>
-          <span class="help-tip" tabindex="0" data-tip="Calcula un puntaje de 0 a 100 combinando los 3 rasgos estructurales observados en el modelo de Huánuco.">?</span>
+          <span class="help-tip" tabindex="0" data-tip="Calcula un puntaje de 0 a 100 combinando bloques contiguos por grupos, pares seguidos, coherencia de color Ascher y cola final.">?</span>
         </div>
         <div class="ctrl-row">
           <div class="ctrl-head">
             <span class="ctrl-label-wrap">
-              <label for="p3-wb">Peso bloques A / B</label>
+              <label for="p3-k">División en bloques</label>
+              <span class="help-tip" tabindex="0" data-tip="LEYENDA DE BLOQUES: • 2 bloques (Dual / Huánuco): Estatal vs Local (modelo QU1001). • 3 bloques (Tripartito): posible reparto en tres partes (ej. Inca, culto/Sol y comunidad). • 4 bloques (Cuatripartito): 4 suyus o 4 waranqas / sub-bloques (Murra 1983).">?</span>
+            </span>
+          </div>
+          <select id="p3-k">
+            <option value="2" selected>2 bloques · Dual (Huánuco)</option>
+            <option value="3">3 bloques · Tripartito</option>
+            <option value="4">4 bloques · Cuatripartito</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wb">Peso bloques</label>
               <span class="help-tip" tabindex="0" data-tip="Importancia de que los grupos contiguos puedan dividirse en dos mitades (A y B) con sumas parecidas.">?</span>
             </span>
             <span class="ctrl-val" id="p3-wb-val">40</span>
@@ -247,7 +260,7 @@ import Base from "../layouts/Base.astro";
             </div>
             <div class="chip-strip" id="ficha-chips"></div>
             <div class="stage" id="quipu-d3"></div>
-            <div class="legend-row">
+            <div class="legend-row" id="quipu-legend">
               <span class="legend-item"><span class="swatch" style="background:#2d4a68"></span> Bloque A</span>
               <span class="legend-item"><span class="swatch" style="background:#9a6e1c"></span> Bloque B</span>
               <span class="legend-item"><span class="swatch" style="background:#9e2a2b"></span> Corte entre grupos</span>
@@ -290,7 +303,7 @@ import Base from "../layouts/Base.astro";
                     <th data-sort="alias">Alias</th>
                     <th data-sort="n">Cuerdas</th>
                     <th data-sort="grupos">Grp</th>
-                    <th>Bloque A / B</th>
+                    <th>Bloques</th>
                     <th data-sort="desbalance" title="Diferencia relativa |A-B| / (A+B)">Desbal.</th>
                     <th data-sort="nPares" title="Cuerdas adyacentes con el mismo valor positivo">Pares</th>
                     <th data-sort="scoreColor" title="Coherencia cromática intra-grupo (Ascher)">Color</th>
@@ -389,6 +402,7 @@ import Base from "../layouts/Base.astro";
 
     function getPaso3Opts() {
       return {
+        nBloques: Number($("p3-k").value),
         wBloques: Number($("p3-wb").value),
         tolBloques: Number($("p3-tolb").value) / 100,
         wPares: Number($("p3-wp").value),
@@ -406,12 +420,25 @@ import Base from "../layouts/Base.astro";
       $("p1-pct-val").textContent = `${Math.round(p1.minPorcentaje * 100)}%`;
       $("p1-base-val").textContent = `×${p1.base}`;
 
+      const k = Number($("p3-k").value);
+      $("p3-cola-bloques").disabled = k !== 2;
       $("p3-wb-val").textContent = $("p3-wb").value;
       $("p3-tolb-val").textContent = `${$("p3-tolb").value}%`;
       $("p3-wp-val").textContent = $("p3-wp").value;
       $("p3-wcol-val").textContent = $("p3-wcol").value;
       $("p3-wc-val").textContent = $("p3-wc").value;
       $("p3-tolc-val").textContent = `${$("p3-tolc").value}%`;
+
+      const blockSwatches = [
+        `<span class="legend-item"><span class="swatch" style="background:#2d4a68"></span> Bloque A</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#9a6e1c"></span> Bloque B</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#587450"></span> Bloque C</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#6e4968"></span> Bloque D</span>`,
+      ].slice(0, k).join("");
+      $("quipu-legend").innerHTML = `${blockSwatches}
+        <span class="legend-item"><span class="swatch" style="background:#9e2a2b"></span> Corte entre grupos</span>
+        <span class="legend-item"><span class="swatch" style="background:#c48f2a"></span> Arco = par seguido</span>
+        <span class="legend-item"><span class="swatch" style="background:#fffdf9;border-style:dashed"></span> Vacío (no suma)</span>`;
     }
 
     function sortFilteredList(list) {
@@ -541,7 +568,8 @@ import Base from "../layouts/Base.astro";
 
       const f = current.ficha;
       const ev = current.eval;
-      const vacTxt = ev.vaciosTotal > 0 ? ` · vacíos A/B: ${ev.vaciosA}/${ev.vaciosB}` : " · sin vacíos";
+      const vacArr = ev.bloques.vacios || [ev.vaciosA, ev.vaciosB];
+      const vacTxt = ev.vaciosTotal > 0 ? ` · vacíos: ${vacArr.join("/")}` : " · sin vacíos";
       $("selected-meta").textContent =
         `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
 
@@ -572,8 +600,10 @@ import Base from "../layouts/Base.astro";
         const qBadge = w && w.q !== null
           ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">${w.q.toFixed(4)}</span>`
           : `<span class="badge warn">—</span>`;
+        const vacArr = ev.bloques.vacios || [ev.vaciosA, ev.vaciosB];
+        const sumArr = ev.bloques.sumas || [ev.bloques.A, ev.bloques.B];
         const vacMark = ev.vaciosTotal > 0
-          ? `<span class="mono" style="color:var(--accent)" title="Bloques incompletos: ${ev.vaciosA} vacíos en A, ${ev.vaciosB} en B">*</span>`
+          ? `<span class="mono" style="color:var(--accent)" title="Bloques incompletos (vacíos por bloque): ${vacArr.join(' / ')}">*</span>`
           : "";
 
         return `<tr class="${sel}" data-kh="${f.codigo_kh}">
@@ -581,7 +611,7 @@ import Base from "../layouts/Base.astro";
           <td>${f.alias || "—"}</td>
           <td>${f.n} <span style="color:var(--muted)">(${item.conValor})</span></td>
           <td>${f.grupos.length}</td>
-          <td class="mono">${ev.bloques.A.toLocaleString("es-PE")} / ${ev.bloques.B.toLocaleString("es-PE")}</td>
+          <td class="mono">${sumArr.map(s => s.toLocaleString("es-PE")).join(" / ")}</td>
           <td>${fmtDesbal(ev.bloques.desbalance)}</td>
           <td>${ev.nPares}</td>
           <td>${Math.round(ev.scoreColor * 100)}%</td>
@@ -626,12 +656,13 @@ import Base from "../layouts/Base.astro";
       renderHistogramaD3(histEl, w);
 
       const qStr = w.q !== null ? w.q.toFixed(4) : "Ref.";
-      const vacStr = w.vaciosTotal > 0 ? `${w.vaciosA} / ${w.vaciosB} (incompleto)` : "0 / 0 (completo)";
+      const vacArr = w.bloques.vacios || [w.vaciosA, w.vaciosB];
+      const vacStr = w.vaciosTotal > 0 ? `${vacArr.join("/")} (incompleto)` : `${vacArr.join("/")} (completo)`;
       statGrid.innerHTML = `
         <div class="stat-box"><span>Puntaje real</span><strong class="mono">${w.puntaje.toFixed(1)} / 100</strong></div>
         <div class="stat-box"><span>p global / q (BH)</span><strong class="mono">${w.p.toFixed(4)} / ${qStr}</strong></div>
         <div class="stat-box"><span>Color · p(color)</span><strong class="mono">${Math.round(w.scoreColor * 100)}% · ${w.pColor.toFixed(4)}</strong></div>
-        <div class="stat-box"><span>Vacíos A / B</span><strong class="mono">${vacStr}</strong></div>
+        <div class="stat-box"><span>Vacíos por bloque</span><strong class="mono">${vacStr}</strong></div>
       `;
     }
 
@@ -693,9 +724,9 @@ import Base from "../layouts/Base.astro";
             <div class="stage compact-quipu" id="mini-quipu-${f.codigo_kh}"></div>
             <ul class="trait-list">
               <li><span>Números redondos</span><strong>${item.redondos}/${item.conValor} (${Math.round(item.porcentaje * 100)}%)</strong></li>
-              <li><span>Bloques (${f.grupos.length} grp)</span><strong>${ev.bloques.A.toLocaleString("es-PE")} vs ${ev.bloques.B.toLocaleString("es-PE")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
+              <li><span>Bloques (${f.grupos.length} grp)</span><strong>${(ev.bloques.sumas || [ev.bloques.A, ev.bloques.B]).map(s => s.toLocaleString("es-PE")).join(" / ")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
               <li><span>Pares · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}% color</strong></li>
-              <li><span>Cola · Vacíos A/B</span><strong>${colaTxt} · ${ev.vaciosA}/${ev.vaciosB}</strong></li>
+              <li><span>Cola · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
             </ul>
             <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
           </article>
@@ -722,8 +753,8 @@ import Base from "../layouts/Base.astro";
             <div class="compare-head">#5 · ${i5.ficha.codigo_qu} / ${i5.ficha.codigo_kh}</div>
             <div class="compare-head">#6 · ${i6.ficha.codigo_qu} / ${i6.ficha.codigo_kh}</div>
             <div>Puntaje total</div><div><strong>${i5.eval.puntaje.toFixed(1)} pts</strong></div><div>${i6.eval.puntaje.toFixed(1)} pts</div>
-            <div>Desbalance A/B</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} (${i5.eval.bloques.A}/${i5.eval.bloques.B})</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} (${i6.eval.bloques.A}/${i6.eval.bloques.B})</div>
-            <div>Pares · Color · Vacíos A/B</div><div>${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}% · ${i5.eval.vaciosA}/${i5.eval.vaciosB}</div><div>${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}% · ${i6.eval.vaciosA}/${i6.eval.vaciosB}</div>
+            <div>Desbalance bloques</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} (${(i5.eval.bloques.sumas || [i5.eval.bloques.A, i5.eval.bloques.B]).join("/")})</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} (${(i6.eval.bloques.sumas || [i6.eval.bloques.A, i6.eval.bloques.B]).join("/")})</div>
+            <div>Pares · Color · Vacíos</div><div>${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}% · ${(i5.eval.bloques.vacios || [i5.eval.vaciosA, i5.eval.vaciosB]).join("/")}</div><div>${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}% · ${(i6.eval.bloques.vacios || [i6.eval.vaciosA, i6.eval.vaciosB]).join("/")}</div>
             <div>p / q (BH)</div><div>${w5 ? `${w5.p.toFixed(4)} / ${w5.q.toFixed(4)}` : "…"}</div><div>${w6 ? `${w6.p.toFixed(4)} / ${w6.q.toFixed(4)}` : "…"}</div>
           </div>
         `;
@@ -811,7 +842,7 @@ import Base from "../layouts/Base.astro";
     }
 
     // Controles de barra lateral en vivo
-    ["p1-min", "p1-pct", "p1-base", "p3-wb", "p3-tolb", "p3-wp", "p3-wcol", "p3-wc", "p3-tolc", "p3-ignorar-vacios", "p3-cola-bloques"]
+    ["p1-min", "p1-pct", "p1-base", "p3-k", "p3-wb", "p3-tolb", "p3-wp", "p3-wcol", "p3-wc", "p3-tolc", "p3-ignorar-vacios", "p3-cola-bloques"]
       .forEach(id => $(id).addEventListener("input", () => recomputeLive({ triggerWorker: true })));
 
     $("btn-run-worker").addEventListener("click", () => runWorker());
@@ -829,6 +860,7 @@ import Base from "../layouts/Base.astro";
       $("p1-min").value = "10";
       $("p1-pct").value = "80";
       $("p1-base").value = "10";
+      $("p3-k").value = "2";
       $("p3-wb").value = "40";
       $("p3-tolb").value = "10";
       $("p3-wp").value = "25";
