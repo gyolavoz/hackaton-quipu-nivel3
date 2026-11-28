@@ -280,7 +280,7 @@ import Base from "../layouts/Base.astro";
             <div class="panel-head">
               <div>
                 <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
-                  <span>Prueba de mezclas y 6 rasgos</span>
+                  <span>Validación por mezclas (6 rasgos)</span>
                   <span class="help-tip" tabindex="0" data-tip="6 rasgos (q): evidencia −log10(q) frente al corte oficial q = 0.05 (verde = sobrevive al azar). Histograma: puntaje exploratorio real vs. mezclas aleatorias.">?</span>
                 </div>
                 <div class="panel-sub" id="hist-sub">Significancia por rasgo vs. distribución nula</div>
@@ -312,7 +312,7 @@ import Base from "../layouts/Base.astro";
                 <div class="panel-sub">Haz clic en cabeceras para ordenar o en una fila para inspeccionar</div>
               </div>
               <div class="zoom-controls no-print">
-                <button class="zoom-btn" id="btn-export-csv" title="Descargar resultados oficiales y p/q en CSV (incluye seed=42 y número de mezclas)">Exportar CSV</button>
+                <button class="zoom-btn" id="btn-export-xlsx" title="Descargar resultados oficiales y valores p/q en Excel (.xlsx)">Exportar Excel</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -417,6 +417,7 @@ import Base from "../layouts/Base.astro";
       renderScatterD3,
       renderControlD3,
     } from "../lib/charts.js";
+    import { buildXlsxBlob } from "../lib/xlsx.js";
 
     const $ = (id) => document.getElementById(id);
     const tooltipEl = $("cord-tooltip");
@@ -1154,12 +1155,7 @@ import Base from "../layouts/Base.astro";
       });
     });
 
-    function csvEsc(val) {
-      const s = val == null ? "" : String(val);
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    }
-
-    function exportResultsCsv() {
+    function exportResultsXlsx() {
       if (!state.filtered.length && !state.refItem) return;
       const ordered = [...state.filtered].sort(officialCompare);
       const rowsToExport = [
@@ -1170,65 +1166,64 @@ import Base from "../layouts/Base.astro";
       const fechaISO = new Date().toISOString().slice(0, 10);
       const traitLabels = {
         bloques: "Bloques",
-        pares: "Pares_Grupo",
-        color: "Color_Grupo",
+        pares: "Pares grupo",
+        color: "Color grupo",
         jerarquia: "Jerarquia",
-        sumasRep: "Sumas_Rep",
-        cierre: "Cierre_Fisico",
+        sumasRep: "Sumas rep.",
+        cierre: "Cierre fisico",
       };
       const traitCols = RASGOS_META.flatMap(m => {
         const name = traitLabels[m.key] || m.key;
-        return [`${name}_Presente`, `${name}_p`, `${name}_q`];
+        return [`${name} (pres.)`, `${name} (p)`, `${name} (q)`];
       });
       const headers = [
-        "Ranking", "Codigo_QU", "Codigo_KH", "Alias", "Procedencia", "Museo",
-        "Cuerdas_Total", "Cuerdas_Con_Valor", "Cuerdas_Vacias", "Grupos", "Pct_Redondos",
-        "Rasgos_Presentes", "Rasgos_Sig_q05", "Puntaje_Exploratorio", "Desbalance_Bloques_Pct",
+        "Ranking", "Codigo QU", "Codigo KH", "Alias", "Procedencia", "Museo",
+        "Cuerdas total", "Cuerdas con valor", "Cuerdas vacias", "Grupos", "% Redondos",
+        "Rasgos presentes", "Rasgos sig. (q<0.05)", "Puntaje exploratorio", "Desbalance bloques (%)",
         ...traitCols, "Mezclas", "Semilla",
       ];
-      const lines = [headers.join(",")];
-      rowsToExport.forEach(({ rank, item }) => {
+      const rows = rowsToExport.map(({ rank, item }) => {
         const f = item.ficha;
         const ev = item.eval;
         const w = state.workerRes.get(f.codigo_kh);
         const traitVals = RASGOS_META.flatMap(m => [
-          ev.rasgos[m.key] ? "Si" : "No",
-          w ? w[m.pKey].toFixed(6) : "",
-          w && w[m.qKey] !== null ? w[m.qKey].toFixed(6) : (f.esReferencia ? "N/A (Ref)" : ""),
+          ev.rasgos[m.key] ? "Sí" : "No",
+          w ? Number(w[m.pKey].toFixed(6)) : "",
+          w && w[m.qKey] !== null ? Number(w[m.qKey].toFixed(6)) : (f.esReferencia ? "N/A (Ref)" : ""),
         ]);
-        lines.push([
+        return [
           rank,
           f.codigo_qu,
           f.esReferencia ? "QU1001-REF" : f.codigo_kh,
           f.alias || "",
-          f.provenance || (f.esReferencia ? "Huanuco (1549)" : ""),
+          f.provenance || (f.esReferencia ? "Huánuco (1549)" : ""),
           f.museum || "",
           f.n,
           item.conValor,
           ev.vaciosTotal,
           f.grupos.length,
-          (item.porcentaje * 100).toFixed(1),
+          Number((item.porcentaje * 100).toFixed(1)),
           ev.nPresentes,
           w ? (f.esReferencia ? "N/A (Ref)" : w.nSig) : "",
-          ev.puntaje.toFixed(2),
-          Number.isFinite(ev.bloques.desbalance) ? (ev.bloques.desbalance * 100).toFixed(2) : "",
+          Number(ev.puntaje.toFixed(2)),
+          Number.isFinite(ev.bloques.desbalance) ? Number((ev.bloques.desbalance * 100).toFixed(2)) : "",
           ...traitVals,
           w ? w.nMezclas : nMezclas,
           42,
-        ].map(csvEsc).join(","));
+        ];
       });
-      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const blob = buildXlsxBlob("Evaluacion Huanuco", headers, rows);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `quipu_huanuco_nivel3_${nMezclas}mezclas_${fechaISO}.csv`;
+      a.download = `evaluacion_candidatas_huanuco_${fechaISO}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
     }
 
-    $("btn-export-csv").addEventListener("click", exportResultsCsv);
+    $("btn-export-xlsx").addEventListener("click", exportResultsXlsx);
 
     // Mini tabs Control vs Dispersión vs Sensibilidad
     document.querySelectorAll("[data-chart]").forEach(btn => {
