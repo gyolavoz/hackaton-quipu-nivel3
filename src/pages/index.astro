@@ -171,8 +171,7 @@ import Base from "../layouts/Base.astro";
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn" id="btn-reset" style="flex:1">Restablecer</button>
-        <button class="btn" id="btn-print" style="flex:1">Imprimir</button>
+        <button class="btn" id="btn-reset" style="flex:1">Restablecer parámetros</button>
       </div>
     </aside>
 
@@ -1087,10 +1086,6 @@ import Base from "../layouts/Base.astro";
     $("btn-zoom-out").addEventListener("click", () => state.quipuZoom?.zoomOut());
     $("btn-zoom-reset").addEventListener("click", () => state.quipuZoom?.reset());
     $("btn-reload-local").addEventListener("click", () => loadLocalCsv());
-    $("btn-print").addEventListener("click", () => {
-      switchView("finalistas");
-      setTimeout(() => window.print(), 100);
-    });
 
     $("btn-reset").addEventListener("click", () => {
       $("p1-min").value = "10";
