@@ -23,6 +23,23 @@ Aplicación web 100 % estática e interactiva que procesa en tiempo real el CSV 
 
 ---
 
+## Algoritmo (determinista y explicable, en [src/lib/core.js](src/lib/core.js))
+
+No usamos Machine Learning de caja negra. El algoritmo combina el modelo etnohistórico de Huánuco (`QU1001`) con optimización exacta y validación no paramétrica en 4 etapas:
+
+1. **Preprocesamiento y filtro de números redondos:** Agrupa las cuerdas por `(codigo_qu, codigo_kh)`, las ordena por `posicion` (`cuerda_uid` como desempate) y reconstruye los grupos físicos (`grupo_uid`). Excluye los campos vacíos (`null` $\ne 0$) y filtra las fichas con $\ge 10$ valores donde $\ge 80\,\%$ son múltiplos de $10$. Al ser invariante al orden, no sesga las permutaciones.
+2. **Partición óptima en $K$ bloques ($O(K \cdot G^2)$):** Sobre las $G$ fronteras de grupos contiguos (para $K \in \{2, 3, 4\}$), usa sumas prefijas y **Programación Dinámica exacta** para minimizar el desbalance relativo generalizado respecto al reparto ideal $T / K$:
+   $$d_K = \frac{1}{T} \sum_{j=1}^{K} \left| S_j - \frac{T}{K} \right| \qquad \left(\text{para } K=2,\; d_2 = \frac{|A - B|}{A + B}\right)$$
+3. **Puntaje multicriterio ponderado ($0$ a $100$):** Combina cuatro sub-puntajes normalizados en $[0, 1]$:
+   $$\text{Puntaje} = 100 \cdot \frac{w_B S_{\text{bloques}} + w_P S_{\text{pares}} + w_{\text{col}} S_{\text{color}} + w_C S_{\text{cola}}}{w_B + w_P + w_{\text{col}} + w_C}$$
+   * $S_{\text{bloques}} = \max(0,\, 1 - d_K / \text{tol}_{\text{bloques}})$
+   * $S_{\text{pares}}$: proporción de pares positivos adyacentes iguales ($v_i = v_{i+1} > 0$).
+   * $S_{\text{color}}$: promedio ponderado de la proporción del código Ascher dominante dentro de cada grupo ($\ge 2$ cuerdas con color).
+   * $S_{\text{cola}}$: similitud relativa de las dos últimas cuerdas con valor frente a $\text{tol}_{\text{cola}}$.
+4. **Modelo nulo por permutaciones y Benjamini-Hochberg:** Ejecuta $N$ barajados **Fisher-Yates** con semilla reproducible (**Mulberry32**) dentro de cada ficha, **manteniendo unidos `(valor, color)` de cada cuerda y conservando los tamaños de grupo**. Recalcula el mismo puntaje compuesto en cada mezcla para obtener $p = \frac{1 + \#\{\text{puntaje}_{\text{azar}} \ge \text{puntaje}_{\text{real}}\}}{1 + N}$ y ajusta los $p$-valores del corpus arqueológico con **Benjamini-Hochberg (FDR)** ($q < 0.05$).
+
+---
+
 ## Cómo reproducir
 
 Requisitos: **Node.js `>= 20.3.0`** y `npm >= 9.6.5`.
