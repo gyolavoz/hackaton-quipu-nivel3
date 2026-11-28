@@ -1,0 +1,20 @@
+---
+const { title = "Quipu · Nivel 3" } = Astro.props;
+---
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body><slot /></body>
+</html>
+<style is:global>
+  body{font-family:system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  td,th{padding:4px 8px;border-bottom:1px solid #ddd;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  tr:hover{background:#f5f2ea;cursor:pointer}
+  .ok{color:#0a7d32;font-weight:600}
+  canvas{border:1px solid #ddd;margin-top:1rem;max-width:100%}
+</style>

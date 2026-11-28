@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+.vercel/
+# Datos oficiales: NO se redistribuyen (bases, seccion 8). Se descargan del sitio del evento.
+data/
+*.sqlite
+*.zip

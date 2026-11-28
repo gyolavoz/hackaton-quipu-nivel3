@@ -1,0 +1,17 @@
+{
+  "name": "quipu-nivel3",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "huanuco": "node scripts/huanuco.mjs data/huanuco-QU10001.csv",
+    "analizar": "node scripts/analizar.mjs data/quipus_hackathon.csv --mezclas 20000 --cola 2"
+  },
+  "dependencies": {
+    "astro": "^7.4.13"
+  }
+}

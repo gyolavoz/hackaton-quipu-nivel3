@@ -1,0 +1,56 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Quipu · Nivel 3 — ¿regularidad o coincidencia?">
+  <h1>¿Regularidad o coincidencia?</h1>
+  <p id="resumen">Cargando…</p>
+  <label>Umbral regla ingenua (desbalance &lt; <span id="tv">2</span>%)
+    <input id="tol" type="range" min="0.5" max="10" step="0.5" value="2" />
+  </label>
+  <p id="ingenuo"></p>
+  <canvas id="hist" width="900" height="220"></canvas>
+  <table>
+    <thead><tr><th>Ficha</th><th>n</th><th>Completitud</th><th>A</th><th>B</th><th>Desbalance</th><th>p</th><th>q (BH)</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+</Base>
+
+<script>
+  // Lee resultados derivados (public/resultados.json), generados con `npm run analizar`.
+  type Res = { codigo_qu: string; codigo_kh: string; n: number; completitud: number; A: number; B: number;
+               desbalance: number; p: number; q: number; nulos: number[] };
+  const $ = (id: string) => document.getElementById(id)!;
+
+  async function main() {
+    const data = await (await fetch("/resultados.json")).json();
+    const R: Res[] = data.resultados, s = data.resumen;
+    $("resumen").textContent = `${s.elegibles} de ${s.fichas} fichas evaluadas · ${data.parametros.nMezclas} mezclas por ficha · ${s.sobreviven} sobreviven a la prueba (q < 0.05)`;
+
+    const tol = $("tol") as HTMLInputElement;
+    const upd = () => {
+      $("tv").textContent = tol.value;
+      const n = R.filter(r => r.desbalance < Number(tol.value) / 100).length;
+      $("ingenuo").textContent = `Con la regla ingenua parecen calzar ${n} fichas.`;
+    };
+    tol.oninput = upd; upd();
+
+    $("tb").innerHTML = R.slice(0, 30).map((r, i) =>
+      `<tr data-i="${i}"><td>${r.codigo_qu} / ${r.codigo_kh}</td><td>${r.n}</td><td>${r.completitud}</td><td>${r.A}</td><td>${r.B}</td>
+       <td>${r.desbalance}</td><td>${r.p.toFixed(4)}</td><td class="${r.q < 0.05 ? "ok" : ""}">${r.q}</td></tr>`).join("");
+
+    const cv = $("hist") as HTMLCanvasElement, g = cv.getContext("2d")!;
+    const hist = (r: Res) => { // distribución de desbalance en las mezclas vs. valor real (rojo)
+      g.clearRect(0, 0, cv.width, cv.height);
+      const max = Math.max(...r.nulos, r.desbalance) || 1, bins = new Array(40).fill(0);
+      r.nulos.forEach(v => bins[Math.min(39, Math.floor((v / max) * 40))]++);
+      const top = Math.max(...bins), w = cv.width / 40;
+      g.fillStyle = "#b9a77a";
+      bins.forEach((b, i) => g.fillRect(i * w, cv.height - 20 - (b / top) * 180, w - 2, (b / top) * 180));
+      g.fillStyle = "#c0392b"; g.fillRect((r.desbalance / max) * cv.width, 10, 3, cv.height - 30);
+      g.fillStyle = "#222"; g.fillText(`${r.codigo_kh}: real (rojo) vs. ${r.nulos.length} mezclas · p=${r.p.toFixed(4)}`, 8, cv.height - 5);
+    };
+    $("tb").onclick = e => { const tr = (e.target as HTMLElement).closest("tr"); if (tr?.dataset.i) hist(R[+tr.dataset.i]); };
+    hist(R[0]);
+  }
+  main();
+</script>
