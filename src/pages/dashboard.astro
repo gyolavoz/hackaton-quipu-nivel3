@@ -8,13 +8,13 @@ import Base from "../layouts/Dashboard.astro";
       <div class="param-group">
         <div class="param-group-title">
           <span>Datos</span>
-          <span class="help-tip" tabindex="0" data-tip="Carga el archivo CSV oficial del corpus (o arrastra otro CSV sobre la ventana). Todo se procesa localmente en tu navegador.">?</span>
+          <span class="help-tip" tabindex="0" data-tip="Carga el CSV oficial (quipus_hackathon.csv) y, opcionalmente, medium_cords.csv (ramas) y medium_quipus.csv (fotos/museos) juntos o uno tras otro. Todo se procesa localmente en tu navegador.">?</span>
         </div>
         <div style="display:flex;gap:0.4rem">
           <label class="btn primary" for="csv-input" style="flex:1">Cargar CSV</label>
           <button class="btn" id="btn-reload-local" title="Recargar archivo local">Recargar</button>
         </div>
-        <input id="csv-input" type="file" accept=".csv,text/csv" hidden />
+        <input id="csv-input" type="file" accept=".csv,text/csv" multiple hidden />
         <div class="mono" id="csv-source-detail" style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
           Cargando CSV…
         </div>
@@ -171,8 +171,7 @@ import Base from "../layouts/Dashboard.astro";
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn" id="btn-reset" style="flex:1">Restablecer</button>
-        <button class="btn" id="btn-print" style="flex:1">Imprimir</button>
+        <button class="btn" id="btn-reset" style="flex:1">Restablecer parámetros</button>
       </div>
     </aside>
 
@@ -187,19 +186,19 @@ import Base from "../layouts/Dashboard.astro";
           <span class="mono" id="worker-badge" style="font-size:11.5px;color:var(--muted)"></span>
         </div>
 
-        <div class="tabs no-print">
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap" class="no-print">
+          <a class="btn" href="/" style="font-size:11px;padding:0.24rem 0.55rem">← Resumen</a>
+          <a class="btn" href="/fichas" style="font-size:11px;padding:0.24rem 0.55rem">Paso 2 (/fichas)</a>
+          <div class="tabs">
           <button class="tab-btn active" data-view="dashboard">Panel</button>
           <button class="tab-btn" data-view="finalistas">Top 5 finalistas</button>
+          </div>
         </div>
       </header>
 
-      <div class="drop-banner" style="display:block">
-        <strong>Laboratorio en vivo · regla oficial congelada (28 nov, 10:08).</strong>&nbsp;El ranking oficial usa el perfil de 6 rasgos (rasgos significativos con q &lt; 0.05). Los sliders de pesos son solo exploración y no cambian la regla. Compara con la&nbsp;<a href="/fichas">revisión visual del paso 2</a>.&nbsp;<a href="/">← Volver al resumen</a>
-      </div>
-
       <div id="missing-csv" class="drop-banner" hidden>
-        <strong>Carga el CSV oficial para empezar.</strong>&nbsp;        Descárgalo de <a href="https://hackatonquipu.com/recursos/quipus_hackathon_csv.zip" target="_blank" rel="noopener">hackatonquipu.com</a>,
-        descomprímelo y arrástralo aquí o usa <strong>Cargar CSV</strong> en la barra lateral. Se procesa solo en tu navegador: no se sube a ningún servidor.
+        <strong>No se encontró <code>data/quipus_hackathon.csv</code> automáticamente.</strong>
+        Arrastra aquí o selecciona con <strong>Cargar CSV</strong> tu archivo <code>quipus_hackathon.csv</code> (y opcionalmente <code>medium_cords.csv</code> + <code>medium_quipus.csv</code> juntos o después para ver ramas y fotos).
       </div>
 
       <!-- KPI STRIP -->
@@ -258,7 +257,9 @@ import Base from "../layouts/Dashboard.astro";
               </div>
               <div style="display:flex;align-items:center;gap:0.35rem;flex-shrink:0" class="no-print">
                 <div class="zoom-controls">
+                  <button class="zoom-btn" id="btn-show-subs" title="Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)">Ramas: Sí</button>
                   <button class="zoom-btn" id="btn-length-mode" title="Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)">Largo: Valor</button>
+                  <button class="zoom-btn" id="btn-photo" hidden title="Abrir foto real del quipu en visor flotante">Foto</button>
                 </div>
                 <div class="zoom-controls" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
                   <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
@@ -282,15 +283,22 @@ import Base from "../layouts/Dashboard.astro";
             <div class="panel-head">
               <div>
                 <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
-                  <span>Distribución de mezclas</span>
-                  <span class="help-tip" tabindex="0" data-tip="Compara el puntaje real (línea roja) contra los puntajes obtenidos al mezclar aleatoriamente las cuerdas. Barras rojas = mezclas iguales o mejores que el real.">?</span>
+                  <span>Validación por mezclas (6 rasgos)</span>
+                  <span class="help-tip" tabindex="0" data-tip="6 rasgos (q): evidencia −log10(q) frente al corte oficial q = 0.05 (verde = sobrevive al azar). Histograma: puntaje exploratorio real vs. mezclas aleatorias.">?</span>
                 </div>
-                <div class="panel-sub" id="hist-sub">Distribución nula vs. puntaje observado</div>
+                <div class="panel-sub" id="hist-sub">Significancia por rasgo vs. distribución nula</div>
               </div>
-              <span id="sig-badge-wrap"></span>
+              <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap" class="no-print">
+                <div class="tabs">
+                  <button class="tab-btn active" data-mix="rasgos">6 rasgos (q)</button>
+                  <button class="tab-btn" data-mix="hist">Histograma</button>
+                </div>
+                <span id="sig-badge-wrap"></span>
+              </div>
             </div>
             <div class="progress-track"><div class="progress-fill" id="worker-bar"></div></div>
-            <div class="stage" id="hist-d3"></div>
+            <div class="stage" id="rasgos-q-d3"></div>
+            <div class="stage" id="hist-d3" hidden></div>
             <div class="stat-grid" id="stat-grid"></div>
           </section>
         </div>
@@ -305,6 +313,9 @@ import Base from "../layouts/Dashboard.astro";
                   <span class="help-tip" tabindex="0" data-tip="Ranking oficial por rasgos significativos (verde: presente y q<0.05; ámbar: presente sin significancia; gris: ausente). B=Bloques, P=Pares en grupo, C=Color, J=Jerarquía G=G+G, S=Sumas repetidas, F=Cierre físico. Pts usa los sliders de exploración.">?</span>
                 </div>
                 <div class="panel-sub">Haz clic en cabeceras para ordenar o en una fila para inspeccionar</div>
+              </div>
+              <div class="zoom-controls no-print">
+                <button class="zoom-btn" id="btn-export-xlsx" title="Descargar resultados oficiales y valores p/q en Excel (.xlsx)">Exportar Excel</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -332,7 +343,7 @@ import Base from "../layouts/Dashboard.astro";
               <div>
                 <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
                   <span id="diag-right-title">Control, dispersión y sensibilidad</span>
-                  <span class="help-tip" tabindex="0" data-tip="Control: compara los 6 rasgos entre fichas redondas vs. el grupo de control (no redondas). Comparación descriptiva: con 13 fichas las diferencias no son estadísticamente significativas. Dispersión: desbalance vs. puntaje. Sensibilidad: conteo por umbrales.">?</span>
+                  <span class="help-tip" tabindex="0" data-tip="Control: compara los 6 rasgos entre fichas redondas vs. el grupo de control (no redondas). Dispersión: desbalance vs. puntaje. Sensibilidad: conteo por umbrales.">?</span>
                 </div>
                 <div class="panel-sub" id="diag-right-sub">Grupo de control no redondas vs. candidatas redondas</div>
               </div>
@@ -365,12 +376,34 @@ import Base from "../layouts/Dashboard.astro";
     </main>
   </div>
 
+  <div id="photo-modal" class="photo-modal no-print" hidden role="dialog" aria-label="Foto del quipu">
+    <div class="photo-modal-head" id="photo-modal-head" title="Arrastra para mover · Esquina inferior derecha para agrandar o achicar">
+      <div style="min-width:0;flex:1">
+        <div class="photo-modal-title" id="photo-modal-title">Quipu</div>
+        <div class="photo-modal-sub" id="photo-modal-sub"></div>
+      </div>
+      <div class="zoom-controls" style="flex-shrink:0">
+        <button class="zoom-btn" id="pm-zoom-out" title="Alejar foto">−</button>
+        <button class="zoom-btn" id="pm-zoom-reset" title="Restablecer zoom (doble clic)">100%</button>
+        <button class="zoom-btn" id="pm-zoom-in" title="Acercar foto">+</button>
+        <a class="zoom-btn" id="pm-open-ext" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Abrir imagen en una ventana aparte">↗</a>
+        <button class="zoom-btn" id="pm-close" aria-label="Cerrar" title="Cerrar (Esc)">✕</button>
+      </div>
+    </div>
+    <div class="photo-modal-body" id="photo-modal-body" title="Rueda para hacer zoom · Arrastra para mover imagen · Doble clic para restablecer">
+      <img id="photo-modal-img" alt="Fotografía arqueológica del quipu" />
+      <div class="photo-modal-status" id="photo-modal-status" hidden></div>
+    </div>
+  </div>
+
   <div id="cord-tooltip" class="tooltip"></div>
 
   <script>
     import {
       parseCSV,
       buildFichas,
+      mergeSubsidiaries,
+      mergeQuipuMetadata,
       filtroNumerosRedondos,
       tablaSensibilidad,
       evaluarFormaHuanuco,
@@ -383,9 +416,11 @@ import Base from "../layouts/Dashboard.astro";
       renderSensibilidadD3,
       renderQuipuD3,
       renderHistogramaD3,
+      renderRasgosQD3,
       renderScatterD3,
       renderControlD3,
     } from "../lib/charts.js";
+    import { buildXlsxBlob } from "../lib/xlsx.js";
 
     const $ = (id) => document.getElementById(id);
     const tooltipEl = $("cord-tooltip");
@@ -406,6 +441,7 @@ import Base from "../layouts/Dashboard.astro";
       activeView: "dashboard",
       activeRightChart: "control",
       lengthMode: "valor",
+      showSubs: true,
       quipuZoom: null,
     };
 
@@ -612,10 +648,19 @@ import Base from "../layouts/Dashboard.astro";
           ? ` · no suman: ${ev.vaciosTotal} (${desglose.join(", ")}) [${vacArr.join("/")}]`
           : ` · no suman: ${ev.vaciosTotal} [${vacArr.join("/")}]`;
       }
-      $("selected-meta").textContent =
-        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
+      const subTxt = f.nSubsidiarias > 0 ? ` · ${f.nSubsidiarias} sub.` : "";
+      const locLabel = f.provenance || (f.museum ? f.museum.split(",")[0] : "");
+      const locTxt = locLabel ? ` · ${locLabel}` : "";
+      const metaEl = $("selected-meta");
+      metaEl.textContent =
+        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas${subTxt} · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}${locTxt}`;
+      metaEl.title = [f.provenance ? `Procedencia: ${f.provenance}` : "", f.museum ? `Museo: ${f.museum}` : ""].filter(Boolean).join(" · ");
 
-      const hasRealLen = f.cuerdas.some(c => c.longitud_cm !== null && c.longitud_cm > 0);
+      const photoBtn = $("btn-photo");
+      photoBtn.hidden = !f.image_url;
+      photoBtn.title = f.image_url ? `Ver foto real del quipu (${f.codigo_kh}) en visor flotante` : "";
+
+      const hasRealLen = f.cuerdas.some(c => c.longitud_cm != null && c.longitud_cm > 0);
       const lenBtn = $("btn-length-mode");
       const effLenMode = hasRealLen ? state.lengthMode : "valor";
       lenBtn.disabled = !hasRealLen;
@@ -625,10 +670,23 @@ import Base from "../layouts/Dashboard.astro";
         ? "Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)"
         : "Sin longitud_cm registrada en esta ficha";
 
+      const hasSubs = (f.nSubsidiarias || 0) > 0;
+      const subsBtn = $("btn-show-subs");
+      const effShowSubs = hasSubs && state.showSubs;
+      subsBtn.disabled = !hasSubs;
+      subsBtn.classList.toggle("active", effShowSubs);
+      subsBtn.textContent = hasSubs
+        ? (state.showSubs ? `Ramas (${f.nSubsidiarias})` : "Ramas: No")
+        : "Sin ramas";
+      subsBtn.title = hasSubs
+        ? "Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)"
+        : "Esta ficha no tiene cuerdas subsidiarias registradas";
+
       state.quipuZoom = renderQuipuD3(stageEl, f, ev, {
         compact: false,
         tooltipEl,
         lengthMode: effLenMode,
+        showSubs: effShowSubs,
         onZoomChange: (k) => {
           $("btn-zoom-reset").textContent = `${Math.round(k * 100)}%`;
         },
@@ -693,10 +751,12 @@ import Base from "../layouts/Dashboard.astro";
 
     function renderPaso4Histogram() {
       const histEl = $("hist-d3");
+      const rasgosEl = $("rasgos-q-d3");
       const statGrid = $("stat-grid");
       const badgeWrap = $("sig-badge-wrap");
       if (!state.selectedKh) {
         histEl.innerHTML = "";
+        rasgosEl.innerHTML = "";
         statGrid.innerHTML = "";
         badgeWrap.innerHTML = "";
         return;
@@ -704,6 +764,7 @@ import Base from "../layouts/Dashboard.astro";
       const w = state.workerRes.get(state.selectedKh);
       if (!w) {
         histEl.innerHTML = "";
+        rasgosEl.innerHTML = "";
         badgeWrap.innerHTML = `<span class="badge warn">calculando…</span>`;
         statGrid.innerHTML = `<div class="stat-box" style="grid-column:span 2"><span>Ejecutando permutaciones para ${state.selectedKh}…</span></div>`;
         return;
@@ -716,6 +777,7 @@ import Base from "../layouts/Dashboard.astro";
         badgeWrap.innerHTML = `<span class="badge ${w.nSig > 0 ? "ok" : "accent"}">${w.nSig}/6 rasgos sig. (q &lt; 0.05)</span>`;
       }
 
+      renderRasgosQD3(rasgosEl, w, RASGOS_META, { tooltipEl });
       renderHistogramaD3(histEl, w);
 
       const vacArr = w.bloques.vacios || [w.vaciosA, w.vaciosB];
@@ -797,8 +859,12 @@ import Base from "../layouts/Dashboard.astro";
               <li><span>Pares grp. · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}%</strong></li>
               <li><span>Jerarquía · Sumas rep.</span><strong>${ev.nJerarquia} jer. · ${ev.nSumasRep} rep.</strong></li>
               <li><span>Cierre · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
+              ${(f.provenance || f.museum) ? `<li><span>${f.provenance || "Museo"}</span><strong title="${f.museum || ""}">${f.museum ? f.museum.split(",")[0] : "—"}</strong></li>` : ""}
             </ul>
-            <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
+            <div style="display:flex;gap:0.4rem" class="no-print">
+              <button class="btn" style="flex:1" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
+              ${f.image_url ? `<button class="btn" data-photo-kh="${f.codigo_kh}" title="Ver foto real del quipu en visor flotante">Ver foto</button>` : ""}
+            </div>
           </article>
         `;
       }).join("");
@@ -884,13 +950,12 @@ import Base from "../layouts/Dashboard.astro";
       });
     }
 
-    function loadCsvText(text, sourceLabel) {
-      const rows = parseCSV(text);
+    function loadCsvRows(rows, sourceLabel) {
       const fichas = buildFichas(rows);
       if (!fichas.length) {
         $("status-dot").className = "dot err";
         $("status-text").textContent = "CSV inválido o vacío";
-        return;
+        return false;
       }
       state.allFichas = fichas;
       state.totalRows = rows.length;
@@ -900,6 +965,73 @@ import Base from "../layouts/Dashboard.astro";
       $("status-text").textContent = `${sourceLabel} · ${rows.length.toLocaleString("es-PE")} cuerdas · ${fichas.length} fichas`;
       $("csv-source-detail").textContent = `${sourceLabel} (${rows.length.toLocaleString("es-PE")} filas)`;
       recomputeLive({ triggerWorker: true });
+      return true;
+    }
+
+    function loadCsvText(text, sourceLabel) {
+      return loadCsvRows(parseCSV(text), sourceLabel);
+    }
+
+    async function handleCsvFiles(fileList) {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (!files.length) return;
+
+      const parsed = [];
+      for (const file of files) {
+        const rows = parseCSV(await file.text());
+        if (!rows.length) continue;
+        const cols = rows[0];
+        const hasCuerdaUid = "cuerda_uid" in cols;
+        const hasCordId = "cord_id" in cols;
+        const isMeta = ("museum" in cols || "provenance" in cols || "image_url" in cols) && !hasCuerdaUid && !hasCordId;
+        const isMedCords = ("parent_cord_id" in cols || "okr_level" in cols) && !hasCuerdaUid;
+        parsed.push({ name: file.name, rows, isMeta, isMedCords });
+      }
+      if (!parsed.length) {
+        $("status-dot").className = "dot err";
+        $("status-text").textContent = "CSV inválido o vacío";
+        return;
+      }
+
+      const primary = parsed.find(p => !p.isMeta && !p.isMedCords);
+      let medCords = parsed.find(p => p.isMedCords);
+      const metaCsv = parsed.find(p => p.isMeta);
+
+      let loadedPrimary = false;
+      if (primary) {
+        loadedPrimary = loadCsvRows(primary.rows, primary.name);
+      } else if (!state.allFichas.length && medCords) {
+        loadedPrimary = loadCsvRows(medCords.rows, medCords.name);
+        medCords = null;
+      }
+
+      if (!state.allFichas.length && metaCsv) {
+        $("status-dot").className = "dot err";
+        $("status-text").textContent = "Carga primero quipus_hackathon.csv (o los 3 juntos)";
+        return;
+      }
+
+      let linked = 0;
+      let enriched = 0;
+      if (medCords && state.allFichas.length) {
+        linked = mergeSubsidiaries(state.allFichas, medCords.rows);
+      }
+      if (metaCsv && state.allFichas.length) {
+        enriched = mergeQuipuMetadata(state.allFichas, metaCsv.rows);
+      }
+
+      if (linked > 0 || enriched > 0) {
+        const extras = [
+          linked > 0 ? `${linked.toLocaleString("es-PE")} ramas` : "",
+          enriched > 0 ? `${enriched} fichas con museo/foto` : "",
+        ].filter(Boolean).join(" · ");
+        const baseDetail = loadedPrimary
+          ? $("csv-source-detail").textContent
+          : $("csv-source-detail").textContent.split(" + ")[0];
+        $("csv-source-detail").textContent = `${baseDetail} + ${extras}`;
+        renderPaso2();
+        renderPaso5Finalists();
+      }
     }
 
     async function loadLocalCsv() {
@@ -909,6 +1041,29 @@ import Base from "../layouts/Dashboard.astro";
         const src = res.headers.get("X-CSV-Source") || "data/quipus_hackathon.csv";
         const text = await res.text();
         loadCsvText(text, src);
+
+        // Enlaza subsidiarias y metadatos (procedencia, museo, foto) de Medium en dev
+        const [medRes, metaRes] = await Promise.allSettled([
+          fetch("/__local_data/medium_cords.csv", { cache: "no-store" }),
+          fetch("/__local_data/medium_quipus.csv", { cache: "no-store" }),
+        ]);
+        let linked = 0;
+        let enriched = 0;
+        if (medRes.status === "fulfilled" && medRes.value.ok) {
+          linked = mergeSubsidiaries(state.allFichas, parseCSV(await medRes.value.text()));
+        }
+        if (metaRes.status === "fulfilled" && metaRes.value.ok) {
+          enriched = mergeQuipuMetadata(state.allFichas, parseCSV(await metaRes.value.text()));
+        }
+        if (linked > 0 || enriched > 0) {
+          const extras = [
+            linked > 0 ? `${linked.toLocaleString("es-PE")} ramas` : "",
+            enriched > 0 ? `${enriched} fichas con museo/foto` : "",
+          ].filter(Boolean).join(" · ");
+          $("csv-source-detail").textContent = `${src} + ${extras}`;
+          renderPaso2();
+          renderPaso5Finalists();
+        }
       } catch {
         $("status-dot").className = "dot err";
         $("status-text").textContent = "Sin CSV cargado";
@@ -923,6 +1078,10 @@ import Base from "../layouts/Dashboard.astro";
 
     $("btn-run-worker").addEventListener("click", () => runWorker());
     $("p4-mezclas").addEventListener("change", () => runWorker());
+    $("btn-show-subs").addEventListener("click", () => {
+      state.showSubs = !state.showSubs;
+      renderPaso2();
+    });
     $("btn-length-mode").addEventListener("click", () => {
       state.lengthMode = state.lengthMode === "valor" ? "cm" : "valor";
       renderPaso2();
@@ -931,10 +1090,6 @@ import Base from "../layouts/Dashboard.astro";
     $("btn-zoom-out").addEventListener("click", () => state.quipuZoom?.zoomOut());
     $("btn-zoom-reset").addEventListener("click", () => state.quipuZoom?.reset());
     $("btn-reload-local").addEventListener("click", () => loadLocalCsv());
-    $("btn-print").addEventListener("click", () => {
-      switchView("finalistas");
-      setTimeout(() => window.print(), 100);
-    });
 
     $("btn-reset").addEventListener("click", () => {
       $("p1-min").value = "10";
@@ -989,6 +1144,86 @@ import Base from "../layouts/Dashboard.astro";
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
+    // Mini tabs 6 rasgos (q) vs Histograma
+    document.querySelectorAll("[data-mix]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const m = btn.dataset.mix;
+        document.querySelectorAll("[data-mix]").forEach(b => b.classList.toggle("active", b.dataset.mix === m));
+        $("rasgos-q-d3").hidden = m !== "rasgos";
+        $("hist-d3").hidden = m !== "hist";
+      });
+    });
+
+    function exportResultsXlsx() {
+      if (!state.filtered.length && !state.refItem) return;
+      const ordered = [...state.filtered].sort(officialCompare);
+      const rowsToExport = [
+        ...(state.refItem ? [{ rank: "REF", item: state.refItem }] : []),
+        ...ordered.map((item, idx) => ({ rank: idx + 1, item })),
+      ];
+      const nMezclas = Number($("p4-mezclas").value);
+      const fechaISO = new Date().toISOString().slice(0, 10);
+      const traitLabels = {
+        bloques: "Bloques",
+        pares: "Pares grupo",
+        color: "Color grupo",
+        jerarquia: "Jerarquia",
+        sumasRep: "Sumas rep.",
+        cierre: "Cierre fisico",
+      };
+      const traitCols = RASGOS_META.flatMap(m => {
+        const name = traitLabels[m.key] || m.key;
+        return [`${name} (pres.)`, `${name} (p)`, `${name} (q)`];
+      });
+      const headers = [
+        "Ranking", "Codigo QU", "Codigo KH", "Alias", "Procedencia", "Museo",
+        "Cuerdas total", "Cuerdas con valor", "Cuerdas vacias", "Grupos", "% Redondos",
+        "Rasgos presentes", "Rasgos sig. (q<0.05)", "Puntaje exploratorio", "Desbalance bloques (%)",
+        ...traitCols, "Mezclas", "Semilla",
+      ];
+      const rows = rowsToExport.map(({ rank, item }) => {
+        const f = item.ficha;
+        const ev = item.eval;
+        const w = state.workerRes.get(f.codigo_kh);
+        const traitVals = RASGOS_META.flatMap(m => [
+          ev.rasgos[m.key] ? "Sí" : "No",
+          w ? Number(w[m.pKey].toFixed(6)) : "",
+          w && w[m.qKey] !== null ? Number(w[m.qKey].toFixed(6)) : (f.esReferencia ? "N/A (Ref)" : ""),
+        ]);
+        return [
+          rank,
+          f.codigo_qu,
+          f.esReferencia ? "QU1001-REF" : f.codigo_kh,
+          f.alias || "",
+          f.provenance || (f.esReferencia ? "Huánuco (1549)" : ""),
+          f.museum || "",
+          f.n,
+          item.conValor,
+          ev.vaciosTotal,
+          f.grupos.length,
+          Number((item.porcentaje * 100).toFixed(1)),
+          ev.nPresentes,
+          w ? (f.esReferencia ? "N/A (Ref)" : w.nSig) : "",
+          Number(ev.puntaje.toFixed(2)),
+          Number.isFinite(ev.bloques.desbalance) ? Number((ev.bloques.desbalance * 100).toFixed(2)) : "",
+          ...traitVals,
+          w ? w.nMezclas : nMezclas,
+          42,
+        ];
+      });
+      const blob = buildXlsxBlob("Evaluacion Huanuco", headers, rows);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `evaluacion_candidatas_huanuco_${fechaISO}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $("btn-export-xlsx").addEventListener("click", exportResultsXlsx);
+
     // Mini tabs Control vs Dispersión vs Sensibilidad
     document.querySelectorAll("[data-chart]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1002,6 +1237,12 @@ import Base from "../layouts/Dashboard.astro";
     });
 
     $("finalists-grid").addEventListener("click", (e) => {
+      const photoBtn = e.target.closest("[data-photo-kh]");
+      if (photoBtn) {
+        const found = state.allFichas.find(x => x.codigo_kh === photoBtn.dataset.photoKh);
+        if (found) openPhotoModal(found);
+        return;
+      }
       const btn = e.target.closest("[data-inspect]");
       if (!btn) return;
       state.selectedKh = btn.dataset.inspect;
@@ -1009,18 +1250,135 @@ import Base from "../layouts/Dashboard.astro";
       renderAllViews();
     });
 
+    // ---------- Modal flotante movible y redimensionable para fotos ----------
+    const pmState = { scale: 1, tx: 0, ty: 0, positioned: false };
+    const photoModal = $("photo-modal");
+    const photoImg = $("photo-modal-img");
+    const photoStatus = $("photo-modal-status");
+    const photoBody = $("photo-modal-body");
+
+    function applyPhotoTransform() {
+      photoImg.style.transform = `translate(${pmState.tx}px, ${pmState.ty}px) scale(${pmState.scale})`;
+      $("pm-zoom-reset").textContent = `${Math.round(pmState.scale * 100)}%`;
+    }
+
+    function openPhotoModal(f) {
+      if (!f?.image_url) return;
+      $("photo-modal-title").textContent = `${f.codigo_qu} / ${f.codigo_kh}${f.alias ? ` · ${f.alias}` : ""}`;
+      $("photo-modal-sub").textContent = [f.provenance, f.museum].filter(Boolean).join(" · ") || "Khipu Field Guide";
+      $("pm-open-ext").href = f.image_url;
+
+      pmState.scale = 1;
+      pmState.tx = 0;
+      pmState.ty = 0;
+      applyPhotoTransform();
+
+      if (!pmState.positioned) {
+        const w = Math.min(540, window.innerWidth - 32);
+        const h = Math.min(440, window.innerHeight - 32);
+        photoModal.style.width = `${w}px`;
+        photoModal.style.height = `${h}px`;
+        photoModal.style.left = `${Math.max(16, Math.round(window.innerWidth - w - 28))}px`;
+        photoModal.style.top = `${Math.max(16, Math.round((window.innerHeight - h) / 2))}px`;
+        pmState.positioned = true;
+      }
+
+      photoImg.hidden = true;
+      photoStatus.hidden = false;
+      photoStatus.textContent = "Cargando foto…";
+      photoModal.hidden = false;
+      photoImg.src = f.image_url;
+    }
+
+    photoImg.addEventListener("load", () => {
+      photoImg.hidden = false;
+      photoStatus.hidden = true;
+    });
+    photoImg.addEventListener("error", () => {
+      photoImg.hidden = true;
+      photoStatus.hidden = false;
+      const extUrl = $("pm-open-ext").href;
+      photoStatus.innerHTML = `No se pudo incrustar la imagen aquí.<br><a href="${extUrl}" target="_blank" rel="noopener noreferrer">Abrir foto en ventana aparte ↗</a>`;
+    });
+
+    $("btn-photo").addEventListener("click", () => {
+      const f = state.selectedKh === HUANUCO_REF.codigo_kh
+        ? HUANUCO_REF
+        : state.allFichas.find(x => x.codigo_kh === state.selectedKh);
+      if (f) openPhotoModal(f);
+    });
+    $("pm-close").addEventListener("click", () => { photoModal.hidden = true; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !photoModal.hidden) photoModal.hidden = true;
+    });
+
+    $("pm-zoom-in").addEventListener("click", () => {
+      pmState.scale = Math.min(6, +(pmState.scale * 1.28).toFixed(3));
+      applyPhotoTransform();
+    });
+    $("pm-zoom-out").addEventListener("click", () => {
+      pmState.scale = Math.max(0.5, +(pmState.scale / 1.28).toFixed(3));
+      if (pmState.scale <= 1) { pmState.tx = 0; pmState.ty = 0; }
+      applyPhotoTransform();
+    });
+    $("pm-zoom-reset").addEventListener("click", () => {
+      pmState.scale = 1; pmState.tx = 0; pmState.ty = 0;
+      applyPhotoTransform();
+    });
+
+    photoBody.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      pmState.scale = Math.max(0.5, Math.min(6, +(pmState.scale * factor).toFixed(3)));
+      if (pmState.scale <= 1) { pmState.tx = 0; pmState.ty = 0; }
+      applyPhotoTransform();
+    }, { passive: false });
+    photoBody.addEventListener("dblclick", () => {
+      pmState.scale = 1; pmState.tx = 0; pmState.ty = 0;
+      applyPhotoTransform();
+    });
+
+    // Arrastrar ventana del modal desde su cabecera
+    let modalDrag = null;
+    $("photo-modal-head").addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button, a")) return;
+      const rect = photoModal.getBoundingClientRect();
+      modalDrag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      $("photo-modal-head").setPointerCapture(e.pointerId);
+    });
+    $("photo-modal-head").addEventListener("pointermove", (e) => {
+      if (!modalDrag) return;
+      const nx = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - modalDrag.dx));
+      const ny = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - modalDrag.dy));
+      photoModal.style.left = `${nx}px`;
+      photoModal.style.top = `${ny}px`;
+    });
+    $("photo-modal-head").addEventListener("pointerup", () => { modalDrag = null; });
+
+    // Arrastrar imagen dentro del modal para moverla cuando hay zoom
+    let imgPan = null;
+    photoBody.addEventListener("pointerdown", (e) => {
+      imgPan = { x: e.clientX - pmState.tx, y: e.clientY - pmState.ty };
+      photoBody.setPointerCapture(e.pointerId);
+    });
+    photoBody.addEventListener("pointermove", (e) => {
+      if (!imgPan) return;
+      pmState.tx = e.clientX - imgPan.x;
+      pmState.ty = e.clientY - imgPan.y;
+      applyPhotoTransform();
+    });
+    photoBody.addEventListener("pointerup", () => { imgPan = null; });
+
     $("csv-input").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      loadCsvText(await file.text(), file.name);
+      await handleCsvFiles(e.target.files);
+      e.target.value = "";
     });
 
     const dz = $("drop-zone");
     dz.addEventListener("dragover", (e) => { e.preventDefault(); });
     dz.addEventListener("drop", async (e) => {
       e.preventDefault();
-      const file = e.dataTransfer?.files?.[0];
-      if (file) loadCsvText(await file.text(), file.name);
+      await handleCsvFiles(e.dataTransfer?.files);
     });
 
     // Tooltips para iconos ?

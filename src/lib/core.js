@@ -45,16 +45,27 @@ function parseIncidencias(raw) {
 }
 
 // ---------- Fichas: una secuencia por codigo_kh (no se mezclan KH distintos) ----------
+function sortCuerdas(arr) {
+  arr.sort((a, b) => (a.posicion ?? 1e9) - (b.posicion ?? 1e9) || a.uid.localeCompare(b.uid));
+  for (const c of arr) if (c.hijas?.length) sortCuerdas(c.hijas);
+}
+
 export function buildFichas(rows) {
   const byKh = new Map();
   for (const r of rows) {
     const codigo_qu = r.codigo_qu ?? r.quipu_id ?? "";
-    const codigo_kh = r.codigo_kh ?? r.okr_id ?? "";
+    const rawKh = r.codigo_kh ?? r.okr_id;
+    const codigo_kh = (rawKh !== undefined && rawKh !== null && rawKh !== "" && rawKh !== "NULL")
+      ? rawKh
+      : (r.record_index ? `R${r.record_index}` : "");
     const uid = r.cuerda_uid ?? r.cord_id ?? "";
     const rawPos = r.posicion ?? r.recorded_order ?? "";
     const rawVal = r.valor ?? r.total_value ?? "";
     const rawColor = r.color ?? r.color_pattern ?? "";
     const rawGrupo = r.grupo_uid ?? r.okr_group_id ?? "";
+    const rawParent = r.parent_cord_id || r.cuerda_padre_uid || "";
+    const parent_uid = (rawParent && rawParent !== "NULL") ? rawParent : null;
+    const nivel = toNumOrNull(r.nivel ?? r.okr_level) ?? 1;
 
     const key = `${codigo_qu}|${codigo_kh}`;
     if (!byKh.has(key)) byKh.set(key, { alias: r.alias || "", cuerdas: [] });
@@ -63,12 +74,15 @@ export function buildFichas(rows) {
 
     entry.cuerdas.push({
       uid,
+      nivel,
+      parent_uid,
+      clasificacion: (r.okr_classification && r.okr_classification !== "NULL") ? r.okr_classification : (r.clasificacion || ""),
       posicion: toNumOrNull(rawPos),
-      color: rawColor || null,
-      estado_color: r.estado_color ?? "",
+      color: (rawColor && rawColor !== "NULL") ? rawColor : null,
+      estado_color: r.estado_color ?? r.color_status ?? "",
       valor: toNumOrNull(rawVal), // vacío = no disponible
-      estado_valor: r.estado_valor ?? "",
-      grupo: rawGrupo || "G0",
+      estado_valor: r.estado_valor ?? r.value_status ?? "",
+      grupo: (rawGrupo && rawGrupo !== "NULL") ? rawGrupo : "G0",
       grupo_ordinal: toNumOrNull(r.grupo_ordinal),
       grupo_inicio_cm: toNumOrNull(r.grupo_inicio_cm),
       group_spacing_cm: toNumOrNull(r.group_spacing_cm),
@@ -76,14 +90,29 @@ export function buildFichas(rows) {
       longitud_cm: toNumOrNull(r.longitud_cm ?? r.cord_length_cm),
       n_nudos: toNumOrNull(r.n_nudos),
       incidencias: parseIncidencias(r.incidencias_json),
+      hijas: [],
     });
   }
 
   const fichas = [];
   for (const [key, entry] of byKh) {
-    const { cuerdas, alias } = entry;
+    const { cuerdas: allCuerdas, alias } = entry;
+    const byUid = new Map(allCuerdas.map(c => [c.uid, c]));
+    const cuerdas = [];
+    let nSubsidiarias = 0;
+    for (const c of allCuerdas) {
+      if (c.nivel > 1 || (c.parent_uid && byUid.has(c.parent_uid))) {
+        const padre = c.parent_uid ? byUid.get(c.parent_uid) : null;
+        if (padre && padre !== c) {
+          padre.hijas.push(c);
+          nSubsidiarias += 1;
+        }
+      } else {
+        cuerdas.push(c);
+      }
+    }
     // Orden recomendado por el LEEME: posicion y luego cuerda_uid
-    cuerdas.sort((a, b) => (a.posicion ?? 1e9) - (b.posicion ?? 1e9) || a.uid.localeCompare(b.uid));
+    sortCuerdas(cuerdas);
     const [codigo_qu, codigo_kh] = key.split("|");
     const conValor = cuerdas.filter(c => c.valor !== null).length;
 
@@ -132,10 +161,104 @@ export function buildFichas(rows) {
       cuerdas,
       grupos,
       n: cuerdas.length,
+      nSubsidiarias,
       completitud: cuerdas.length ? conValor / cuerdas.length : 0,
     });
   }
   return fichas;
+}
+
+/** Enlaza cuerdas subsidiarias (niveles 2 y 3 de Medium) sobre fichas ya cargadas sin alterar nivel 1. */
+export function mergeSubsidiaries(fichas, mediumRows) {
+  const lvl1ByUid = new Map();
+  for (const f of fichas) {
+    for (const c of f.cuerdas) {
+      if (c.uid) lvl1ByUid.set(c.uid, { cord: c, ficha: f });
+    }
+  }
+
+  const subByUid = new Map();
+  const pending = [];
+  for (const r of mediumRows) {
+    const nivel = toNumOrNull(r.nivel ?? r.okr_level) ?? 1;
+    const rawParent = r.parent_cord_id || r.cuerda_padre_uid || "";
+    const parent_uid = (rawParent && rawParent !== "NULL") ? rawParent : null;
+    if (nivel <= 1 && !parent_uid) continue;
+
+    const uid = r.cuerda_uid ?? r.cord_id ?? "";
+    if (!uid || subByUid.has(uid)) continue;
+    const rawPos = r.posicion ?? r.recorded_order ?? "";
+    const rawVal = r.valor ?? r.total_value ?? "";
+    const rawColor = r.color ?? r.color_pattern ?? "";
+    const rawGrupo = r.grupo_uid ?? r.okr_group_id ?? "";
+
+    const sub = {
+      uid,
+      nivel: nivel > 1 ? nivel : 2,
+      parent_uid,
+      clasificacion: (r.okr_classification && r.okr_classification !== "NULL") ? r.okr_classification : (r.clasificacion || ""),
+      posicion: toNumOrNull(rawPos),
+      color: (rawColor && rawColor !== "NULL") ? rawColor : null,
+      estado_color: r.estado_color ?? r.color_status ?? "",
+      valor: toNumOrNull(rawVal),
+      estado_valor: r.estado_valor ?? r.value_status ?? "",
+      grupo: (rawGrupo && rawGrupo !== "NULL") ? rawGrupo : "",
+      hijas: [],
+    };
+    subByUid.set(uid, { cord: sub, ficha: null });
+    pending.push(sub);
+  }
+
+  let linked = 0;
+  // Dos pasadas para asegurar enlace de nivel 2 y luego nivel 3 aunque vengan desordenadas
+  for (let pass = 0; pass < 2; pass++) {
+    for (const sub of pending) {
+      if (!sub.parent_uid) continue;
+      const meta = subByUid.get(sub.uid);
+      if (meta.ficha) continue;
+      const parentMeta = lvl1ByUid.get(sub.parent_uid) || subByUid.get(sub.parent_uid);
+      if (!parentMeta || !parentMeta.ficha || parentMeta.cord === sub) continue;
+      if (!parentMeta.cord.hijas) parentMeta.cord.hijas = [];
+      if (!parentMeta.cord.hijas.some(h => h.uid === sub.uid)) {
+        parentMeta.cord.hijas.push(sub);
+        if (!sub.grupo) sub.grupo = parentMeta.cord.grupo;
+        meta.ficha = parentMeta.ficha;
+        linked += 1;
+      }
+    }
+  }
+
+  const countSubs = (arr) => arr.reduce((acc, c) => acc + 1 + (c.hijas?.length ? countSubs(c.hijas) : 0), 0);
+  for (const f of fichas) {
+    sortCuerdas(f.cuerdas);
+    f.nSubsidiarias = f.cuerdas.reduce((acc, c) => acc + (c.hijas?.length ? countSubs(c.hijas) : 0), 0);
+  }
+  return linked;
+}
+
+/** Enlaza procedencia, museo y foto de Medium (quipus.csv) por codigo_qu. */
+export function mergeQuipuMetadata(fichas, quipusRows) {
+  const byQu = new Map();
+  for (const r of quipusRows) {
+    const id = r.quipu_id ?? r.codigo_qu ?? "";
+    if (id && !byQu.has(id)) byQu.set(id, r);
+  }
+  const clean = (v) => (v && v !== "NULL" ? String(v).trim() : "");
+  let updated = 0;
+  for (const f of fichas) {
+    const m = byQu.get(f.codigo_qu);
+    if (!m) continue;
+    const museum = clean(m.museum);
+    const provenance = clean(m.provenance);
+    const image_url = clean(m.image_url);
+    const alias = clean(m.alias);
+    if (museum) f.museum = museum;
+    if (provenance) f.provenance = provenance;
+    if (image_url) f.image_url = image_url;
+    if (!f.alias && alias) f.alias = alias;
+    if (museum || provenance || image_url) updated += 1;
+  }
+  return updated;
 }
 
 // ---------- Regla v0 ----------
@@ -568,15 +691,47 @@ const HUANUCO_RAW = [
 export const HUANUCO_REF = (() => {
   const cuerdas = HUANUCO_RAW.map(([posicion, valor, color, grupo]) => ({
     uid: `huanuco:cord:${posicion}`,
+    nivel: 1,
+    parent_uid: null,
+    clasificacion: "",
     posicion,
     color,
+    estado_color: "complete",
     valor,
     estado_valor: "available",
     grupo,
     grupo_ordinal: Number(grupo.slice(1)),
     posicion_cm: null,
     n_nudos: null,
+    hijas: [],
   }));
+  // Subsidiarias oficiales del modelo QU1001 (3.1 y 4.1)
+  cuerdas[2].hijas.push({
+    uid: "huanuco:cord:3.1",
+    nivel: 2,
+    parent_uid: "huanuco:cord:3",
+    clasificacion: "",
+    posicion: 1,
+    color: "BL",
+    estado_color: "complete",
+    valor: 10,
+    estado_valor: "available",
+    grupo: "G2",
+    hijas: [],
+  });
+  cuerdas[3].hijas.push({
+    uid: "huanuco:cord:4.1",
+    nivel: 2,
+    parent_uid: "huanuco:cord:4",
+    clasificacion: "",
+    posicion: 1,
+    color: "BL",
+    estado_color: "complete",
+    valor: 20,
+    estado_valor: "available",
+    grupo: "G2",
+    hijas: [],
+  });
   const HUANUCO_SPACING = { G1: 2.0, G2: 4.0, G3: 2.0, G4: 3.0, G5: 6.0, G6: 2.0, G7: null };
   const grupos = [];
   cuerdas.forEach((c, i) => {
@@ -602,6 +757,7 @@ export const HUANUCO_REF = (() => {
     cuerdas,
     grupos,
     n: cuerdas.length,
+    nSubsidiarias: 2,
     completitud: 1,
   };
 })();
@@ -723,9 +879,36 @@ export function tablaSensibilidad(fichas, { minimos = [5, 10, 15], porcentajes =
   });
 }
 
-// ---------- Paso 2: rasgos de forma por grupos (para comparar con Huánuco) ----------
-// Recibe cuerdas ordenadas con { valor, grupo }. Agrupa por grupos contiguos y mide
-// rasgos que tiene Huánuco. No asigna puntajes: describe, para la revisión humana.
+// Grupo de control: compara los 6 rasgos entre fichas redondas vs. fichas evaluables NO redondas
+export function evaluarGrupoControl(fichas, { minCuerdas = 10, minPorcentaje = 0.8, base = 10 } = {}, opts = {}) {
+  const redondas = [];
+  const control = [];
+  for (const f of fichas) {
+    const pct = porcentajeRedondos(f, base);
+    if (pct.conValor < minCuerdas) continue;
+    const ev = evaluarFormaHuanuco(f, opts);
+    if (pct.porcentaje >= minPorcentaje) redondas.push(ev);
+    else control.push(ev);
+  }
+
+  const summarize = (arr) => {
+    const n = arr.length;
+    const tasas = {};
+    for (const m of RASGOS_META) {
+      const cnt = arr.filter(ev => ev.rasgos[m.key]).length;
+      tasas[m.key] = n ? cnt / n : 0;
+    }
+    const mediaPresentes = n ? arr.reduce((a, ev) => a + ev.nPresentes, 0) / n : 0;
+    const mediaPuntaje = n ? arr.reduce((a, ev) => a + ev.puntaje, 0) / n : 0;
+    return { n, tasas, mediaPresentes, mediaPuntaje };
+  };
+
+  return {
+    redondas: summarize(redondas),
+    control: summarize(control),
+  };
+}
+
 export function agruparPorGrupo(cuerdas) {
   const grupos = [];
   for (const c of cuerdas) {
@@ -774,31 +957,3 @@ export function rasgosForma(cuerdas) {
 }
 
 // Grupo de control: compara los 6 rasgos entre fichas redondas vs. fichas evaluables NO redondas
-export function evaluarGrupoControl(fichas, { minCuerdas = 10, minPorcentaje = 0.8, base = 10 } = {}, opts = {}) {
-  const redondas = [];
-  const control = [];
-  for (const f of fichas) {
-    const pct = porcentajeRedondos(f, base);
-    if (pct.conValor < minCuerdas) continue;
-    const ev = evaluarFormaHuanuco(f, opts);
-    if (pct.porcentaje >= minPorcentaje) redondas.push(ev);
-    else control.push(ev);
-  }
-
-  const summarize = (arr) => {
-    const n = arr.length;
-    const tasas = {};
-    for (const m of RASGOS_META) {
-      const cnt = arr.filter(ev => ev.rasgos[m.key]).length;
-      tasas[m.key] = n ? cnt / n : 0;
-    }
-    const mediaPresentes = n ? arr.reduce((a, ev) => a + ev.nPresentes, 0) / n : 0;
-    const mediaPuntaje = n ? arr.reduce((a, ev) => a + ev.puntaje, 0) / n : 0;
-    return { n, tasas, mediaPresentes, mediaPuntaje };
-  };
-
-  return {
-    redondas: summarize(redondas),
-    control: summarize(control),
-  };
-}

@@ -706,6 +706,85 @@ const { title = "Quipu Analytics · Nivel 3 & Nivel 2" } = Astro.props;
     margin-bottom: 0.25rem;
   }
 
+  .photo-modal {
+    position: fixed;
+    z-index: 120;
+    width: 520px;
+    height: 430px;
+    min-width: 300px;
+    min-height: 240px;
+    max-width: 94vw;
+    max-height: 92vh;
+    resize: both;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 14px 36px rgba(28, 25, 23, 0.25);
+  }
+  .photo-modal-head {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    cursor: move;
+    user-select: none;
+  }
+  .photo-modal-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .photo-modal-sub {
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .photo-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: #1c1917;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+  }
+  .photo-modal-body:active { cursor: grabbing; }
+  .photo-modal-body img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transform-origin: center center;
+    transition: transform 0.06s ease-out;
+    user-select: none;
+    pointer-events: none;
+  }
+  .photo-modal-status {
+    position: absolute;
+    padding: 0.5rem 0.85rem;
+    border-radius: 7px;
+    background: rgba(28, 25, 23, 0.86);
+    color: #fffdf9;
+    font-size: 12px;
+    text-align: center;
+    border: 1px solid rgba(255, 253, 249, 0.18);
+  }
+  .photo-modal-status a { color: #e8c77b; text-decoration: underline; }
+
   .drop-banner {
     flex: 0 0 auto;
     border: 2px dashed var(--accent);
