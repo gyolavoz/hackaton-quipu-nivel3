@@ -1,0 +1,145 @@
+{
+ "generado": "2026-11-28T04:49:54.022Z",
+ "parametros": {
+  "minCuerdas": 10,
+  "minPorcentaje": 0.8,
+  "base": 10
+ },
+ "resumen": {
+  "fichas": 587,
+  "evaluadas": 445,
+  "pasan": 13
+ },
+ "pasan": [
+  {
+   "codigo_qu": "QU0442",
+   "codigo_kh": "KH0457",
+   "cuerdas": 65,
+   "conValor": 58,
+   "redondos": 58,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0568",
+   "codigo_kh": "KH0583",
+   "cuerdas": 40,
+   "conValor": 34,
+   "redondos": 34,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0449",
+   "codigo_kh": "KH0464",
+   "cuerdas": 24,
+   "conValor": 17,
+   "redondos": 17,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0112",
+   "codigo_kh": "KH0115",
+   "cuerdas": 16,
+   "conValor": 16,
+   "redondos": 16,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0386",
+   "codigo_kh": "KH0402",
+   "cuerdas": 17,
+   "conValor": 14,
+   "redondos": 14,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0375",
+   "codigo_kh": "KH0391",
+   "cuerdas": 12,
+   "conValor": 11,
+   "redondos": 11,
+   "porcentaje": 1
+  },
+  {
+   "codigo_qu": "QU0434",
+   "codigo_kh": "KH0449",
+   "cuerdas": 95,
+   "conValor": 83,
+   "redondos": 82,
+   "porcentaje": 0.988
+  },
+  {
+   "codigo_qu": "QU0450",
+   "codigo_kh": "KH0465",
+   "cuerdas": 75,
+   "conValor": 44,
+   "redondos": 43,
+   "porcentaje": 0.977
+  },
+  {
+   "codigo_qu": "QU0269",
+   "codigo_kh": "KH0277",
+   "cuerdas": 43,
+   "conValor": 43,
+   "redondos": 41,
+   "porcentaje": 0.953
+  },
+  {
+   "codigo_qu": "QU0113",
+   "codigo_kh": "KH0116",
+   "cuerdas": 18,
+   "conValor": 18,
+   "redondos": 16,
+   "porcentaje": 0.889
+  },
+  {
+   "codigo_qu": "QU0168",
+   "codigo_kh": "KH0172",
+   "cuerdas": 65,
+   "conValor": 61,
+   "redondos": 51,
+   "porcentaje": 0.836
+  },
+  {
+   "codigo_qu": "QU0371",
+   "codigo_kh": "KH0387",
+   "cuerdas": 43,
+   "conValor": 21,
+   "redondos": 17,
+   "porcentaje": 0.81
+  },
+  {
+   "codigo_qu": "QU0184",
+   "codigo_kh": "KH0189",
+   "cuerdas": 32,
+   "conValor": 31,
+   "redondos": 25,
+   "porcentaje": 0.806
+  }
+ ],
+ "sensibilidad": [
+  {
+   "minCuerdas": 5,
+   "fichasEvaluadas": 519,
+   "70%": 30,
+   "80%": 18,
+   "90%": 12,
+   "100%": 9
+  },
+  {
+   "minCuerdas": 10,
+   "fichasEvaluadas": 445,
+   "70%": 23,
+   "80%": 13,
+   "90%": 9,
+   "100%": 6
+  },
+  {
+   "minCuerdas": 15,
+   "fichasEvaluadas": 383,
+   "70%": 19,
+   "80%": 11,
+   "90%": 7,
+   "100%": 4
+  }
+ ]
+}

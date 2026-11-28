@@ -116,3 +116,32 @@ export function benjaminiHochberg(ps) {
   }
   return q;
 }
+
+// ---------- Paso 1 del embudo: filtro de "números redondos" ----------
+// Idea: Huánuco es un quipu de planificación (cuotas redondas: 400, 150, 40, 500).
+// Los quipus de conteo registran números irregulares (39, 101, 83...).
+// Una ficha pasa si tiene >= minCuerdas cuerdas con valor y, de ellas,
+// al menos minPorcentaje son múltiplos de `base`. Los vacíos NO cuentan como cero: se excluyen.
+export function porcentajeRedondos(ficha, base = 10) {
+  const valores = ficha.cuerdas.map(c => c.valor).filter(v => v !== null);
+  const redondos = valores.filter(v => v % base === 0).length;
+  return { conValor: valores.length, redondos, porcentaje: valores.length ? redondos / valores.length : 0 };
+}
+
+export function filtroNumerosRedondos(fichas, { minCuerdas = 10, minPorcentaje = 0.8, base = 10 } = {}) {
+  return fichas
+    .map(f => ({ ficha: f, ...porcentajeRedondos(f, base) }))
+    .filter(r => r.conValor >= minCuerdas && r.porcentaje >= minPorcentaje);
+}
+
+// Tabla de sensibilidad: cuántas fichas pasan con cada combinación de umbrales.
+// Sirve para mostrar que la conclusión no depende de los umbrales elegidos.
+export function tablaSensibilidad(fichas, { minimos = [5, 10, 15], porcentajes = [0.7, 0.8, 0.9, 1.0], base = 10 } = {}) {
+  return minimos.map(minCuerdas => {
+    const base_ = fichas.filter(f => porcentajeRedondos(f, base).conValor >= minCuerdas).length;
+    const fila = { minCuerdas, fichasEvaluadas: base_ };
+    for (const p of porcentajes)
+      fila[`${Math.round(p * 100)}%`] = filtroNumerosRedondos(fichas, { minCuerdas, minPorcentaje: p, base }).length;
+    return fila;
+  });
+}

@@ -11,10 +11,35 @@
 1. Descarga los datos oficiales del sitio del evento y colócalos en `data/` (no se versionan, ver bases §8):
    `data/quipus_hackathon.csv`, `data/huanuco-QU10001.csv`
 2. `npm install`
-3. `npm run huanuco` (prueba de cordura) · `npm run analizar` (genera `public/resultados.json`)
+3. `npm run huanuco` (prueba de cordura) · `npm run v0` (regla básica, ver abajo) · `npm run redondos` (paso 1 del embudo)
 4. `npm run dev` para verlo en local · `npm run build` genera el sitio estático en `dist/` (Vercel: preset Astro).
 
 Stack: Astro (sitio estático, sin backend) + JavaScript sin dependencias para el análisis (`src/lib/core.js`).
+
+## Resultados
+
+### v0: regla básica de dos bloques (viernes 27)
+Regla: ¿se puede partir la ficha en dos bloques de cuerdas contiguas cuyas sumas difieran menos de 2 %? Fichas de 15 a 60 cuerdas con ≥ 80 % de valores: **148**. Prueba de mezclas: 20,000 mezclas por ficha, corrección Benjamini-Hochberg (q < 0.05).
+
+| Variante | Parecen calzar | Sobreviven a las mezclas | Archivo |
+|---|---|---|---|
+| Con 2 cuerdas de cola (reproduce Huánuco: 2,000 / 1,880) | 58 | **0** | `public/resultados-v0-con-cola.json` |
+| Sin cola | 63 | **1** (KH0134, por revisar a mano) | `public/resultados-v0-sin-cola.json` |
+
+**Conclusión:** que dos bloques sumen parecido, por sí solo, es coincidencia aritmética. Por eso la firma debe ser más estricta.
+
+### Paso 1 del embudo: filtro de números redondos
+Huánuco es un quipu de planificación: 100 % de sus valores son múltiplos de 10. Una ficha pasa si tiene ≥ 10 cuerdas con valor y ≥ 80 % de ellas son múltiplos de 10. Resultado: **13 de 445 fichas** (`public/redondos.json`).
+
+Los umbrales son una decisión del equipo, así que se muestra la sensibilidad (fichas que pasan con cada combinación):
+
+| Mín. cuerdas con valor | Evaluadas | 70 % | 80 % | 90 % | 100 % |
+|---|---|---|---|---|---|
+| 5 | 519 | 30 | 18 | 12 | 9 |
+| 10 | 445 | 23 | **13** | 9 | 6 |
+| 15 | 383 | 19 | 11 | 7 | 4 |
+
+Con cualquier combinación, los quipus de números redondos son entre el 1 % y el 6 % del corpus. Este rasgo no depende del orden de las cuerdas, así que **no se valida con mezclas**: se valida comparando contra el resto del corpus.
 
 ## Supuestos y límites
 - Un valor vacío no es cero: no suma. TODO: reportar cuántos vacíos hay en cada bloque.
