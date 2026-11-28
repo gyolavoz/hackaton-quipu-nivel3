@@ -362,18 +362,27 @@ function evaluarColorPorGrupos(colores, groupSizes) {
   return { scoreColor: adjTotal ? adjSame / adjTotal : 0, conColor };
 }
 
-// ---------- Regla compuesta estilo Huánuco (Paso 3 y Paso 4) ----------
+// ---------- Regla compuesta estilo Huánuco (6 rasgos oficiales + exploración ponderada) ----------
 export const DEFAULT_HUANUCO_OPTS = {
   nBloques: 2,
   tolBloques: 0.10,
   tolCola: 0.10,
-  ignorarVaciosCola: true,
+  ignorarVaciosCola: false,
   wBloques: 40,
   wPares: 25,
   wColor: 20,
   wCola: 15,
-  usarColaEnBloques: false,
+  usarColaEnBloques: true,
 };
+
+export const RASGOS_META = [
+  { key: "bloques",  short: "B", label: "Bloques equilibrados", qKey: "qBloques",  pKey: "pBloques" },
+  { key: "pares",    short: "P", label: "Pares en grupo",       qKey: "qPares",    pKey: "pPares" },
+  { key: "color",    short: "C", label: "Color por grupo",      qKey: "qColor",    pKey: "pColor" },
+  { key: "jerarquia",short: "J", label: "Jerarquía (G=G+G)",    qKey: "qJerarquia",pKey: "pJerarquia" },
+  { key: "sumasRep", short: "S", label: "Sumas repetidas",      qKey: "qSumasRep", pKey: "pSumasRep" },
+  { key: "cierre",   short: "F", label: "Cierre final igual",   qKey: "qCierre",   pKey: "pCierre" },
+];
 
 export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
   const cfg = { ...DEFAULT_HUANUCO_OPTS, ...opts };
@@ -387,16 +396,31 @@ export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
     ? Math.max(0, 1 - bloques.desbalance / Math.max(0.01, cfg.tolBloques))
     : 0;
 
+  // Pares iguales seguidos DENTRO del mismo grupo + sumas de cada grupo completo
   const paresIndices = [];
+  const allGroupSums = [];
+  let cursor = 0;
+  for (const sz of groupSizes) {
+    const end = Math.min(valores.length, cursor + sz);
+    let gSum = 0;
+    for (let i = cursor; i < end; i++) {
+      gSum += valores[i] ?? 0;
+      if (i < end - 1 && valores[i] !== null && valores[i] > 0 && valores[i] === valores[i + 1]) {
+        paresIndices.push(i);
+      }
+    }
+    allGroupSums.push(gSum);
+    cursor = end;
+    if (cursor >= valores.length) break;
+  }
+
   let conValor = 0;
   let vaciosTotal = 0;
   for (let i = 0; i < valores.length; i++) {
     if (valores[i] !== null) conValor++;
     else vaciosTotal++;
-    if (i < valores.length - 1 && valores[i] !== null && valores[i] > 0 && valores[i] === valores[i + 1]) {
-      paresIndices.push(i);
-    }
   }
+
   const nPares = paresIndices.length;
   const metaPares = Math.max(2, Math.floor(conValor * 0.25));
   const scorePares = Math.min(1, nPares / metaPares);
@@ -405,6 +429,38 @@ export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
     ? evaluarColorPorGrupos(colores, groupSizes)
     : { scoreColor: 0, conColor: 0 };
 
+  // Jerarquía de totales (un grupo positivo = suma de otros dos positivos) y sumas repetidas
+  const sumFreq = new Map();
+  for (const s of allGroupSums) {
+    if (s > 0) sumFreq.set(s, (sumFreq.get(s) || 0) + 1);
+  }
+  let nSumasRep = 0;
+  for (const s of allGroupSums) {
+    if (s > 0 && (sumFreq.get(s) || 0) >= 2) nSumasRep++;
+  }
+
+  let nJerarquia = 0;
+  const nG = allGroupSums.length;
+  if (nG >= 3) {
+    for (let a = 0; a < nG; a++) {
+      const target = allGroupSums[a];
+      if (target <= 0) continue;
+      let found = false;
+      for (let b = 0; b < nG && !found; b++) {
+        if (b === a || allGroupSums[b] <= 0 || allGroupSums[b] >= target) continue;
+        for (let c = b + 1; c < nG; c++) {
+          if (c === a || allGroupSums[c] <= 0) continue;
+          if (allGroupSums[b] + allGroupSums[c] === target) {
+            found = true;
+            break;
+          }
+        }
+      }
+      if (found) nJerarquia++;
+    }
+  }
+
+  // Cierre: por defecto las 2 últimas cuerdas físicas (ignorarVaciosCola = false)
   let colaVals = [];
   if (cfg.ignorarVaciosCola) {
     const nonNulls = valores.filter(v => v !== null);
@@ -422,6 +478,16 @@ export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
       : Math.max(0, 1 - desbalanceCola / Math.max(0.01, cfg.tolCola));
   }
 
+  const rasgos = {
+    bloques: Number.isFinite(bloques.desbalance) && bloques.desbalance <= cfg.tolBloques,
+    pares: nPares >= 2,
+    color: scoreColor >= 0.70,
+    jerarquia: nJerarquia >= 1,
+    sumasRep: nSumasRep >= 2,
+    cierre: colaVals.length === 2 && colaVals[0] > 0 && colaVals[0] === colaVals[1],
+  };
+  const nPresentes = Object.values(rasgos).filter(Boolean).length;
+
   const wColorActive = colores.length ? cfg.wColor : 0;
   const wSum = cfg.wBloques + cfg.wPares + wColorActive + cfg.wCola;
   const puntaje = wSum > 0
@@ -437,6 +503,10 @@ export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
     scorePares,
     scoreColor,
     conColor,
+    nJerarquia,
+    nSumasRep,
+    rasgos,
+    nPresentes,
     colaVals,
     desbalanceCola,
     scoreCola,
@@ -544,6 +614,9 @@ export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed =
   let igualOMejorBloques = 0;
   let igualOMejorPares = 0;
   let igualOMejorColor = 0;
+  let igualOMejorJerarquia = 0;
+  let igualOMejorSumasRep = 0;
+  let igualOMejorCierre = 0;
   const nulos = [];
   const step = Math.max(1, Math.floor(nMezclas / 300));
 
@@ -553,6 +626,9 @@ export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed =
     if (ev.bloques.desbalance <= real.bloques.desbalance + 1e-9) igualOMejorBloques++;
     if (ev.nPares >= real.nPares) igualOMejorPares++;
     if (ev.scoreColor >= real.scoreColor - 1e-9) igualOMejorColor++;
+    if (ev.nJerarquia >= real.nJerarquia) igualOMejorJerarquia++;
+    if (ev.nSumasRep >= real.nSumasRep) igualOMejorSumasRep++;
+    if (ev.scoreCola >= real.scoreCola - 1e-9) igualOMejorCierre++;
     if (k % step === 0 && nulos.length < 300) nulos.push(ev.puntaje);
   }
 
@@ -562,6 +638,9 @@ export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed =
     pBloques: (1 + igualOMejorBloques) / (1 + nMezclas),
     pPares: (1 + igualOMejorPares) / (1 + nMezclas),
     pColor: (1 + igualOMejorColor) / (1 + nMezclas),
+    pJerarquia: (1 + igualOMejorJerarquia) / (1 + nMezclas),
+    pSumasRep: (1 + igualOMejorSumasRep) / (1 + nMezclas),
+    pCierre: (1 + igualOMejorCierre) / (1 + nMezclas),
     nulos,
     nMezclas,
   };
@@ -607,4 +686,34 @@ export function tablaSensibilidad(fichas, { minimos = [5, 10, 15], porcentajes =
       fila[`${Math.round(p * 100)}%`] = filtroNumerosRedondos(fichas, { minCuerdas, minPorcentaje: p, base }).length;
     return fila;
   });
+}
+
+// Grupo de control: compara los 6 rasgos entre fichas redondas vs. fichas evaluables NO redondas
+export function evaluarGrupoControl(fichas, { minCuerdas = 10, minPorcentaje = 0.8, base = 10 } = {}, opts = {}) {
+  const redondas = [];
+  const control = [];
+  for (const f of fichas) {
+    const pct = porcentajeRedondos(f, base);
+    if (pct.conValor < minCuerdas) continue;
+    const ev = evaluarFormaHuanuco(f, opts);
+    if (pct.porcentaje >= minPorcentaje) redondas.push(ev);
+    else control.push(ev);
+  }
+
+  const summarize = (arr) => {
+    const n = arr.length;
+    const tasas = {};
+    for (const m of RASGOS_META) {
+      const cnt = arr.filter(ev => ev.rasgos[m.key]).length;
+      tasas[m.key] = n ? cnt / n : 0;
+    }
+    const mediaPresentes = n ? arr.reduce((a, ev) => a + ev.nPresentes, 0) / n : 0;
+    const mediaPuntaje = n ? arr.reduce((a, ev) => a + ev.puntaje, 0) / n : 0;
+    return { n, tasas, mediaPresentes, mediaPuntaje };
+  };
+
+  return {
+    redondas: summarize(redondas),
+    control: summarize(control),
+  };
 }

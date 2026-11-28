@@ -744,3 +744,95 @@ export function renderScatterD3(container, items, workerRes, selectedKh, { onSel
     .attr("fill", "#6B6257")
     .text("Puntaje Huánuco");
 }
+
+export function renderControlD3(container, controlStats, { tooltipEl = null } = {}) {
+  const el = typeof container === "string" ? document.querySelector(container) : container;
+  if (!el) return;
+  el.innerHTML = "";
+  if (!controlStats || !controlStats.redondas || !controlStats.control) return;
+
+  const traits = [
+    { key: "bloques",   label: "Bloques" },
+    { key: "pares",     label: "Pares grp." },
+    { key: "color",     label: "Color grp." },
+    { key: "jerarquia", label: "Jerarquía" },
+    { key: "sumasRep",  label: "Sumas rep." },
+    { key: "cierre",    label: "Cierre" },
+  ];
+
+  const data = traits.map(t => ({
+    label: t.label,
+    red: (controlStats.redondas.tasas[t.key] || 0) * 100,
+    ctl: (controlStats.control.tasas[t.key] || 0) * 100,
+  }));
+
+  const margin = { top: 24, right: 16, bottom: 32, left: 36 };
+  const width = 460;
+  const height = 195;
+  const innerW = width - margin.left - margin.right;
+  const innerH = height - margin.top - margin.bottom;
+
+  const x0 = d3.scaleBand().domain(data.map(d => d.label)).range([0, innerW]).paddingInner(0.24);
+  const x1 = d3.scaleBand().domain(["red", "ctl"]).range([0, x0.bandwidth()]).padding(0.08);
+  const y = d3.scaleLinear().domain([0, 100]).range([innerH, 0]);
+
+  const svg = d3.select(el)
+    .append("svg")
+    .attr("viewBox", `0 0 ${width} ${height}`)
+    .attr("preserveAspectRatio", "xMidYMid meet")
+    .attr("class", "d3-svg");
+
+  const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+  g.append("g")
+    .call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickSize(-innerW).tickFormat(""))
+    .call(s => s.select(".domain").remove())
+    .call(s => s.selectAll("line").attr("stroke", "#EAE2D0").attr("stroke-dasharray", "3 3"));
+
+  g.append("g")
+    .attr("transform", `translate(0,${innerH})`)
+    .call(d3.axisBottom(x0))
+    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "9.5px"));
+
+  g.append("g")
+    .call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickFormat(d => `${d}%`))
+    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "9.5px"));
+
+  const grp = g.selectAll("g.tgrp")
+    .data(data)
+    .join("g")
+    .attr("transform", d => `translate(${x0(d.label)},0)`);
+
+  [
+    { key: "red", color: "#9E2A2B", name: `Redondas (n=${controlStats.redondas.n})` },
+    { key: "ctl", color: "#BFB399", name: `Control no red. (n=${controlStats.control.n})` },
+  ].forEach(series => {
+    grp.append("rect")
+      .attr("x", x1(series.key))
+      .attr("y", d => y(d[series.key]))
+      .attr("width", x1.bandwidth())
+      .attr("height", d => innerH - y(d[series.key]))
+      .attr("rx", 2)
+      .attr("fill", series.color)
+      .on("mouseenter", (event, d) => {
+        if (!tooltipEl) return;
+        tooltipEl.style.opacity = "1";
+        tooltipEl.innerHTML = `
+          <div class="tt-head">${d.label} · ${series.name}</div>
+          <div><strong>Frecuencia:</strong> ${d[series.key].toFixed(1)}%</div>
+        `;
+        moveTooltip(event, tooltipEl);
+      })
+      .on("mousemove", (event) => { if (tooltipEl) moveTooltip(event, tooltipEl); })
+      .on("mouseleave", () => { if (tooltipEl) tooltipEl.style.opacity = "0"; });
+  });
+
+  // Leyenda superior
+  const leg = svg.append("g").attr("transform", `translate(${margin.left}, 11)`);
+  leg.append("rect").attr("x", 0).attr("y", -8).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", "#9E2A2B");
+  leg.append("text").attr("x", 13).attr("y", 0).attr("font-size", "10px").attr("font-family", "var(--mono)").attr("fill", "#1C1917")
+    .text(`Redondas (n=${controlStats.redondas.n}, ${controlStats.redondas.mediaPresentes.toFixed(1)}/6)`);
+  leg.append("rect").attr("x", 215).attr("y", -8).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", "#BFB399");
+  leg.append("text").attr("x", 228).attr("y", 0).attr("font-size", "10px").attr("font-family", "var(--mono)").attr("fill", "#6B6257")
+    .text(`Control no red. (n=${controlStats.control.n}, ${controlStats.control.mediaPresentes.toFixed(1)}/6)`);
+}

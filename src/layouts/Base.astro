@@ -581,6 +581,36 @@ const { title = "Quipu Analytics · Nivel 3 & Nivel 2" } = Astro.props;
   .badge.warn { background: var(--surface); color: var(--muted); }
   .badge.accent { background: var(--accent-soft); color: var(--accent); }
 
+  .trait-strip {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+  }
+  .t-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: #b5ab99;
+  }
+  .t-pill.pres {
+    background: #f3e4c3;
+    border-color: #d6b672;
+    color: #7c5210;
+  }
+  .t-pill.sig {
+    background: var(--ok-soft);
+    border-color: #7bbf94;
+    color: var(--ok);
+  }
+
   #view-finalistas {
     flex: 1;
     min-height: 0;

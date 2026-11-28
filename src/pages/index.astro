@@ -142,14 +142,14 @@ import Base from "../layouts/Base.astro";
           <input id="p3-tolc" type="range" min="0" max="25" step="1" value="10" />
         </div>
         <label class="check-row">
-          <input id="p3-ignorar-vacios" type="checkbox" checked />
+          <input id="p3-ignorar-vacios" type="checkbox" />
           <span>Ignorar vacíos al final</span>
-          <span class="help-tip" tabindex="0" data-tip="Si está activo, toma las últimas 2 cuerdas que sí tienen valor en lugar de exigir que las 2 últimas físicas no sean vacías.">?</span>
+          <span class="help-tip" tabindex="0" data-tip="Regla oficial (desactivado): exige cierre físico en las últimas 2 cuerdas. Actívalo solo en exploración para saltar vacíos finales.">?</span>
         </label>
         <label class="check-row">
-          <input id="p3-cola-bloques" type="checkbox" />
+          <input id="p3-cola-bloques" type="checkbox" checked />
           <span>Repartir cola a A y B</span>
-          <span class="help-tip" tabindex="0" data-tip="Suma las 2 últimas cuerdas una al Bloque A y otra al Bloque B antes de medir el desbalance (como en QU10001).">?</span>
+          <span class="help-tip" tabindex="0" data-tip="Regla oficial (activado): suma las 2 últimas cuerdas una al Bloque A y otra al Bloque B, permitiendo que Huánuco (QU1001) pase su propia prueba (2,000 / 1,880).">?</span>
         </label>
       </div>
 
@@ -231,11 +231,11 @@ import Base from "../layouts/Base.astro";
         </div>
         <div class="kpi-card">
           <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
-            <span>Sobreviven (q &lt; 0.05)</span>
-            <span class="help-tip" tabindex="0" data-tip="Fichas cuyo p-valor sigue siendo significativo (< 0.05) tras aplicar la corrección de Benjamini-Hochberg por comparaciones múltiples.">?</span>
+            <span>Con rasgo (q &lt; 0.05)</span>
+            <span class="help-tip" tabindex="0" data-tip="Fichas redondas que presentan al menos 1 rasgo de Huánuco significativo tras Benjamini-Hochberg por rasgo (q < 0.05).">?</span>
           </div>
           <div class="kpi-val" id="kpi-sig" style="color:var(--ok)">—</div>
-          <div class="kpi-sub">corrección Benjamini-Hochberg</div>
+          <div class="kpi-sub">≥ 1 rasgo significativo</div>
         </div>
       </section>
 
@@ -286,13 +286,16 @@ import Base from "../layouts/Base.astro";
           </section>
         </div>
 
-        <!-- FILA 2: TABLA + DISPERSIÓN/SENSIBILIDAD D3 -->
+        <!-- FILA 2: TABLA + CONTROL/DISPERSIÓN/SENSIBILIDAD D3 -->
         <div class="bento-row">
           <section class="panel">
             <div class="panel-head">
               <div>
-                <div class="panel-title">Ranking de candidatas</div>
-                <div class="panel-sub">Haz clic en las cabeceras para ordenar o en una fila para inspeccionar</div>
+                <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
+                  <span>Perfil oficial (6 rasgos) y exploración</span>
+                  <span class="help-tip" tabindex="0" data-tip="Ranking oficial por rasgos significativos (verde: presente y q<0.05; ámbar: presente sin significancia; gris: ausente). B=Bloques, P=Pares en grupo, C=Color, J=Jerarquía G=G+G, S=Sumas repetidas, F=Cierre físico. Pts usa los sliders de exploración.">?</span>
+                </div>
+                <div class="panel-sub">Haz clic en cabeceras para ordenar o en una fila para inspeccionar</div>
               </div>
             </div>
             <div class="table-wrap">
@@ -304,12 +307,10 @@ import Base from "../layouts/Base.astro";
                     <th data-sort="n">Cuerdas</th>
                     <th data-sort="grupos">Grp</th>
                     <th>Bloques</th>
-                    <th data-sort="desbalance" title="Diferencia relativa |A-B| / (A+B)">Desbal.</th>
-                    <th data-sort="nPares" title="Cuerdas adyacentes con el mismo valor positivo">Pares</th>
-                    <th data-sort="scoreColor" title="Coherencia cromática intra-grupo (Ascher)">Color</th>
-                    <th data-sort="puntaje" title="Puntaje compuesto de forma (0 a 100)">Puntaje</th>
-                    <th data-sort="p" title="Proporción de mezclas aleatorias >= puntaje real">p (azar)</th>
-                    <th data-sort="q" title="p-valor ajustado con Benjamini-Hochberg">q (BH)</th>
+                    <th data-sort="desbalance" title="Diferencia relativa entre bloques">Desbal.</th>
+                    <th title="B=Bloques, P=Pares en grupo, C=Color, J=Jerarquía, S=Sumas rep., F=Cierre físico">Perfil 6 rasgos</th>
+                    <th data-sort="nSig" title="Rasgos presentes con q < 0.05">Sig.</th>
+                    <th data-sort="puntaje" title="Puntaje exploratorio ponderado (0–100)">Pts (exp.)</th>
                   </tr>
                 </thead>
                 <tbody id="ranking-tb"></tbody>
@@ -321,17 +322,19 @@ import Base from "../layouts/Base.astro";
             <div class="panel-head">
               <div>
                 <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
-                  <span id="diag-right-title">Dispersión y sensibilidad</span>
-                  <span class="help-tip" tabindex="0" data-tip="Dispersión: relación entre desbalance A/B y puntaje (haz clic en un punto para seleccionarlo). Sensibilidad: cuántas fichas pasan con distintos umbrales.">?</span>
+                  <span id="diag-right-title">Control, dispersión y sensibilidad</span>
+                  <span class="help-tip" tabindex="0" data-tip="Control: compara los 6 rasgos entre fichas redondas vs. el grupo de control (no redondas). Dispersión: desbalance vs. puntaje. Sensibilidad: conteo por umbrales.">?</span>
                 </div>
-                <div class="panel-sub" id="diag-right-sub">Haz clic en un punto para seleccionar la ficha</div>
+                <div class="panel-sub" id="diag-right-sub">Grupo de control no redondas vs. candidatas redondas</div>
               </div>
               <div class="tabs">
-                <button class="tab-btn active" data-chart="scatter">Dispersión</button>
+                <button class="tab-btn active" data-chart="control">Control</button>
+                <button class="tab-btn" data-chart="scatter">Dispersión</button>
                 <button class="tab-btn" data-chart="sens">Sensibilidad</button>
               </div>
             </div>
-            <div class="stage" id="scatter-d3"></div>
+            <div class="stage" id="control-d3"></div>
+            <div class="stage" id="scatter-d3" hidden></div>
             <div class="stage" id="sensibilidad-d3" hidden></div>
           </section>
         </div>
@@ -362,14 +365,17 @@ import Base from "../layouts/Base.astro";
       filtroNumerosRedondos,
       tablaSensibilidad,
       evaluarFormaHuanuco,
+      evaluarGrupoControl,
       porcentajeRedondos,
       HUANUCO_REF,
+      RASGOS_META,
     } from "../lib/core.js";
     import {
       renderSensibilidadD3,
       renderQuipuD3,
       renderHistogramaD3,
       renderScatterD3,
+      renderControlD3,
     } from "../lib/charts.js";
 
     const $ = (id) => document.getElementById(id);
@@ -379,16 +385,17 @@ import Base from "../layouts/Base.astro";
       allFichas: [],
       totalRows: 0,
       filtered: [],
+      controlStats: null,
       refItem: null,
       selectedKh: null,
       workerRes: new Map(),
       worker: null,
       runId: 0,
       debounceTimer: null,
-      sortKey: "puntaje",
+      sortKey: "oficial",
       sortDir: -1,
       activeView: "dashboard",
-      activeRightChart: "scatter",
+      activeRightChart: "control",
       quipuZoom: null,
     };
 
@@ -441,9 +448,21 @@ import Base from "../layouts/Base.astro";
         <span class="legend-item"><span class="swatch" style="background:#fffdf9;border-style:dashed"></span> Vacío (no suma)</span>`;
     }
 
+    function officialCompare(a, b) {
+      const wa = state.workerRes.get(a.ficha.codigo_kh);
+      const wb = state.workerRes.get(b.ficha.codigo_kh);
+      const sigA = wa ? wa.nSig : 0;
+      const sigB = wb ? wb.nSig : 0;
+      if (sigB !== sigA) return sigB - sigA;
+      if (b.eval.nPresentes !== a.eval.nPresentes) return b.eval.nPresentes - a.eval.nPresentes;
+      if (b.eval.puntaje !== a.eval.puntaje) return b.eval.puntaje - a.eval.puntaje;
+      return b.porcentaje - a.porcentaje;
+    }
+
     function sortFilteredList(list) {
       const k = state.sortKey;
       const dir = state.sortDir;
+      if (k === "oficial") return [...list].sort((a, b) => (dir === -1 ? officialCompare(a, b) : -officialCompare(a, b)));
       return [...list].sort((a, b) => {
         const wa = state.workerRes.get(a.ficha.codigo_kh);
         const wb = state.workerRes.get(b.ficha.codigo_kh);
@@ -453,10 +472,7 @@ import Base from "../layouts/Base.astro";
         if (k === "n") { va = a.ficha.n; vb = b.ficha.n; }
         else if (k === "grupos") { va = a.ficha.grupos.length; vb = b.ficha.grupos.length; }
         else if (k === "desbalance") { va = a.eval.bloques.desbalance; vb = b.eval.bloques.desbalance; }
-        else if (k === "nPares") { va = a.eval.nPares; vb = b.eval.nPares; }
-        else if (k === "scoreColor") { va = a.eval.scoreColor; vb = b.eval.scoreColor; }
-        else if (k === "p") { va = wa ? wa.p : 1; vb = wb ? wb.p : 1; }
-        else if (k === "q") { va = wa && wa.q !== null ? wa.q : 1; vb = wb && wb.q !== null ? wb.q : 1; }
+        else if (k === "nSig") { va = wa ? wa.nSig : 0; vb = wb ? wb.nSig : 0; }
         else { va = a.eval.puntaje; vb = b.eval.puntaje; }
         return dir * ((va - vb) || 0);
       });
@@ -480,8 +496,9 @@ import Base from "../layouts/Base.astro";
         ...item,
         eval: evaluarFormaHuanuco(item.ficha, opts),
       }));
-      passed.sort((a, b) => b.eval.puntaje - a.eval.puntaje || b.porcentaje - a.porcentaje);
+      passed.sort((a, b) => (b.eval.nPresentes - a.eval.nPresentes) || (b.eval.puntaje - a.eval.puntaje) || (b.porcentaje - a.porcentaje));
       state.filtered = passed;
+      state.controlStats = evaluarGrupoControl(state.allFichas, p1, opts);
       state.refItem = {
         ficha: HUANUCO_REF,
         ...porcentajeRedondos(HUANUCO_REF, p1.base),
@@ -496,14 +513,16 @@ import Base from "../layouts/Base.astro";
       $("kpi-pct").textContent = evaluadas ? `${((passed.length / evaluadas) * 100).toFixed(1)}% del subconjunto` : "0.0%";
 
       if (passed.length) {
-        $("kpi-top").textContent = `${passed[0].eval.puntaje.toFixed(1)}`;
-        $("kpi-top-kh").textContent = `${passed[0].ficha.codigo_qu} / ${passed[0].ficha.codigo_kh}`;
+        const topOfficial = [...passed].sort(officialCompare)[0];
+        $("kpi-top").textContent = `${topOfficial.eval.nPresentes}/6 rasgos`;
+        $("kpi-top-kh").textContent = `${topOfficial.ficha.codigo_qu} / ${topOfficial.ficha.codigo_kh} (${topOfficial.eval.puntaje.toFixed(0)} pts)`;
       } else {
         $("kpi-top").textContent = "—";
         $("kpi-top-kh").textContent = "sin candidatas";
       }
 
       renderSensibilidadD3("#sensibilidad-d3", tabla, p1.minCuerdas, p1.minPorcentaje);
+      renderControlD3("#control-d3", state.controlStats, { tooltipEl });
 
       const isRefSelected = state.selectedKh === HUANUCO_REF.codigo_kh;
       if (!isRefSelected) {
@@ -582,10 +601,24 @@ import Base from "../layouts/Base.astro";
       });
     }
 
+    function renderTraitPills(ev, w) {
+      return `<div class="trait-strip">${RASGOS_META.map(m => {
+        const pres = ev.rasgos[m.key];
+        const qVal = w ? w[m.qKey] : null;
+        const pVal = w ? w[m.pKey] : null;
+        const isSig = pres && (w?.esReferencia ? pVal < 0.05 : (qVal !== null && qVal < 0.05));
+        const cls = isSig ? "sig" : (pres ? "pres" : "");
+        const statTxt = w
+          ? `${m.label}: ${pres ? "Presente" : "Ausente"} · p=${pVal.toFixed(4)}${qVal !== null ? ` · q=${qVal.toFixed(4)}` : ""}`
+          : `${m.label}: ${pres ? "Presente" : "Ausente"} (calculando p/q…)`;
+        return `<span class="t-pill ${cls}" data-tip="${statTxt}">${m.short}</span>`;
+      }).join("")}</div>`;
+    }
+
     function renderPaso3Table() {
       const tb = $("ranking-tb");
       if (!state.filtered.length) {
-        tb.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted)">Sin fichas en el filtro actual.</td></tr>`;
+        tb.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted)">Sin fichas en el filtro actual.</td></tr>`;
         return;
       }
 
@@ -596,15 +629,14 @@ import Base from "../layouts/Base.astro";
         const w = state.workerRes.get(f.codigo_kh);
         const sel = f.codigo_kh === state.selectedKh ? "selected" : "";
         const pctBar = Math.min(100, Math.max(0, ev.puntaje));
-        const pTxt = w ? w.p.toFixed(4) : "…";
-        const qBadge = w && w.q !== null
-          ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">${w.q.toFixed(4)}</span>`
-          : `<span class="badge warn">—</span>`;
         const vacArr = ev.bloques.vacios || [ev.vaciosA, ev.vaciosB];
         const sumArr = ev.bloques.sumas || [ev.bloques.A, ev.bloques.B];
         const vacMark = ev.vaciosTotal > 0
           ? `<span class="mono" style="color:var(--accent)" title="Bloques incompletos (vacíos por bloque): ${vacArr.join(' / ')}">*</span>`
           : "";
+        const sigCell = w
+          ? `<span class="badge ${w.nSig > 0 ? "ok" : "warn"}">${w.nSig}/6</span>`
+          : `<span class="badge warn">${ev.nPresentes}/6</span>`;
 
         return `<tr class="${sel}" data-kh="${f.codigo_kh}">
           <td class="mono"><strong>${f.codigo_qu}</strong> / ${f.codigo_kh}${vacMark}</td>
@@ -613,16 +645,14 @@ import Base from "../layouts/Base.astro";
           <td>${f.grupos.length}</td>
           <td class="mono">${sumArr.map(s => s.toLocaleString("es-PE")).join(" / ")}</td>
           <td>${fmtDesbal(ev.bloques.desbalance)}</td>
-          <td>${ev.nPares}</td>
-          <td>${Math.round(ev.scoreColor * 100)}%</td>
+          <td>${renderTraitPills(ev, w)}</td>
+          <td>${sigCell}</td>
           <td>
             <div class="score-bar-wrap">
               <div class="score-bar"><i style="width:${pctBar}%"></i></div>
               <strong class="mono">${ev.puntaje.toFixed(1)}</strong>
             </div>
           </td>
-          <td class="mono">${pTxt}</td>
-          <td>${qBadge}</td>
         </tr>`;
       }).join("");
     }
@@ -645,23 +675,26 @@ import Base from "../layouts/Base.astro";
         return;
       }
 
-      $("hist-sub").textContent = `${w.codigo_qu}${w.esReferencia ? "" : ` / ${w.codigo_kh}`} · ${w.nMezclas.toLocaleString("es-PE")} mezclas`;
+      $("hist-sub").textContent = `${w.codigo_qu}${w.esReferencia ? "" : ` / ${w.codigo_kh}`} · ${w.nPresentes}/6 rasgos · ${w.nMezclas.toLocaleString("es-PE")} mezclas`;
       if (w.esReferencia) {
-        badgeWrap.innerHTML = `<span class="badge accent">Referencia (1549)</span>`;
+        badgeWrap.innerHTML = `<span class="badge ok">Ref. Huánuco (${w.nPresentes}/6 rasgos)</span>`;
       } else {
-        const sig = w.q !== null && w.q < 0.05;
-        badgeWrap.innerHTML = `<span class="badge ${sig ? "ok" : "accent"}">${sig ? "Sobrevive (q < 0.05)" : "No supera q < 0.05"}</span>`;
+        badgeWrap.innerHTML = `<span class="badge ${w.nSig > 0 ? "ok" : "accent"}">${w.nSig}/6 rasgos sig. (q &lt; 0.05)</span>`;
       }
 
       renderHistogramaD3(histEl, w);
 
-      const qStr = w.q !== null ? w.q.toFixed(4) : "Ref.";
       const vacArr = w.bloques.vacios || [w.vaciosA, w.vaciosB];
       const vacStr = w.vaciosTotal > 0 ? `${vacArr.join("/")} (incompleto)` : `${vacArr.join("/")} (completo)`;
+      const fmtPQ = (m) => {
+        const p = w[m.pKey];
+        const q = w[m.qKey];
+        return `${w.rasgos[m.key] ? "✓" : "·"} p=${p.toFixed(3)}${q !== null ? ` q=${q.toFixed(3)}` : ""}`;
+      };
       statGrid.innerHTML = `
-        <div class="stat-box"><span>Puntaje real</span><strong class="mono">${w.puntaje.toFixed(1)} / 100</strong></div>
-        <div class="stat-box"><span>p global / q (BH)</span><strong class="mono">${w.p.toFixed(4)} / ${qStr}</strong></div>
-        <div class="stat-box"><span>Color · p(color)</span><strong class="mono">${Math.round(w.scoreColor * 100)}% · ${w.pColor.toFixed(4)}</strong></div>
+        <div class="stat-box"><span>Bloques · Pares</span><strong class="mono">${fmtPQ(RASGOS_META[0])} | ${fmtPQ(RASGOS_META[1])}</strong></div>
+        <div class="stat-box"><span>Color · Jerarquía</span><strong class="mono">${fmtPQ(RASGOS_META[2])} | ${fmtPQ(RASGOS_META[3])}</strong></div>
+        <div class="stat-box"><span>Sumas rep. · Cierre</span><strong class="mono">${fmtPQ(RASGOS_META[4])} | ${fmtPQ(RASGOS_META[5])}</strong></div>
         <div class="stat-box"><span>Vacíos por bloque</span><strong class="mono">${vacStr}</strong></div>
       `;
     }
@@ -677,18 +710,16 @@ import Base from "../layouts/Base.astro";
     }
 
     function describeDiff5vs6(a, b) {
-      const diffs = [
-        { name: "balance de bloques A/B", delta: (a.eval.scoreBloques - b.eval.scoreBloques) * Number($("p3-wb").value) },
-        { name: "pares iguales seguidos", delta: (a.eval.scorePares - b.eval.scorePares) * Number($("p3-wp").value) },
-        { name: "patrón de color por grupo", delta: (a.eval.scoreColor - b.eval.scoreColor) * Number($("p3-wcol").value) },
-        { name: "similitud de las 2 cuerdas finales", delta: (a.eval.scoreCola - b.eval.scoreCola) * Number($("p3-wc").value) },
-      ].sort((x, y) => y.delta - x.delta);
-      const top = diffs[0];
-      const gap = (a.eval.puntaje - b.eval.puntaje).toFixed(1);
-      if (Number(gap) < 0.05) {
-        return `Empate técnico entre #5 (${a.ficha.codigo_kh}) y #6 (${b.ficha.codigo_kh}); desempata el mayor porcentaje de números redondos (${Math.round(a.porcentaje * 100)}% vs ${Math.round(b.porcentaje * 100)}%).`;
+      const wa = state.workerRes.get(a.ficha.codigo_kh);
+      const wb = state.workerRes.get(b.ficha.codigo_kh);
+      if (wa && wb && wa.nSig !== wb.nSig) {
+        return `#5 (${a.ficha.codigo_kh}) supera a #6 (${b.ficha.codigo_kh}) porque tiene más rasgos significativos tras BH (${wa.nSig}/6 vs ${wb.nSig}/6).`;
       }
-      return `#5 (${a.ficha.codigo_kh}) supera a #6 (${b.ficha.codigo_kh}) por +${gap} pts principalmente gracias a su mejor ${top.name}.`;
+      if (a.eval.nPresentes !== b.eval.nPresentes) {
+        return `#5 (${a.ficha.codigo_kh}) supera a #6 (${b.ficha.codigo_kh}) porque comparte más rasgos de Huánuco (${a.eval.nPresentes}/6 vs ${b.eval.nPresentes}/6).`;
+      }
+      const gap = (a.eval.puntaje - b.eval.puntaje).toFixed(1);
+      return `Empate en rasgos (${a.eval.nPresentes}/6); #5 (${a.ficha.codigo_kh}) aventaja a #6 (${b.ficha.codigo_kh}) por +${gap} pts en puntaje exploratorio.`;
     }
 
     function renderPaso5Finalists() {
@@ -699,15 +730,16 @@ import Base from "../layouts/Base.astro";
         cmp.hidden = true;
         return;
       }
-      const top5 = state.filtered.slice(0, 5);
+      const ordered = [...state.filtered].sort(officialCompare);
+      const top5 = ordered.slice(0, 5);
       grid.innerHTML = top5.map((item, idx) => {
         const f = item.ficha;
         const ev = item.eval;
         const w = state.workerRes.get(f.codigo_kh);
-        const colaTxt = ev.colaVals.length === 2 ? `${ev.colaVals[0]} y ${ev.colaVals[1]}` : "sin par final";
-        const badge = w && w.q !== null
-          ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">p=${w.p.toFixed(4)} · q=${w.q.toFixed(4)}</span>`
-          : `<span class="badge warn">calculando…</span>`;
+        const colaTxt = ev.colaVals.length === 2 ? `${ev.colaVals[0]} y ${ev.colaVals[1]}` : "sin par";
+        const badge = w
+          ? `<span class="badge ${w.nSig > 0 ? "ok" : "warn"}">${w.nSig}/6 sig. · ${ev.nPresentes}/6 pres.</span>`
+          : `<span class="badge warn">${ev.nPresentes}/6 presentes</span>`;
 
         return `
           <article class="finalist-card">
@@ -717,16 +749,20 @@ import Base from "../layouts/Base.astro";
                 <div class="mono" style="font-size:11.5px;color:var(--muted)">${f.codigo_qu}${f.alias ? ` · ${f.alias}` : ""}</div>
               </div>
               <div style="text-align:right">
-                <div class="mono" style="font-weight:700;font-size:15px">${ev.puntaje.toFixed(1)} pts</div>
                 ${badge}
+                <div class="mono" style="font-size:11px;color:var(--muted);margin-top:2px">${ev.puntaje.toFixed(1)} pts exp.</div>
               </div>
             </div>
             <div class="stage compact-quipu" id="mini-quipu-${f.codigo_kh}"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11.5px;color:var(--muted)">Perfil 6 rasgos</span>
+              ${renderTraitPills(ev, w)}
+            </div>
             <ul class="trait-list">
-              <li><span>Números redondos</span><strong>${item.redondos}/${item.conValor} (${Math.round(item.porcentaje * 100)}%)</strong></li>
               <li><span>Bloques (${f.grupos.length} grp)</span><strong>${(ev.bloques.sumas || [ev.bloques.A, ev.bloques.B]).map(s => s.toLocaleString("es-PE")).join(" / ")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
-              <li><span>Pares · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}% color</strong></li>
-              <li><span>Cola · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
+              <li><span>Pares grp. · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}%</strong></li>
+              <li><span>Jerarquía · Sumas rep.</span><strong>${ev.nJerarquia} jer. · ${ev.nSumasRep} rep.</strong></li>
+              <li><span>Cierre · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
             </ul>
             <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
           </article>
@@ -737,25 +773,25 @@ import Base from "../layouts/Base.astro";
         renderQuipuD3($(`mini-quipu-${item.ficha.codigo_kh}`), item.ficha, item.eval, { compact: true });
       });
 
-      if (state.filtered.length >= 6) {
-        const i5 = state.filtered[4];
-        const i6 = state.filtered[5];
+      if (ordered.length >= 6) {
+        const i5 = ordered[4];
+        const i6 = ordered[5];
         const w5 = state.workerRes.get(i5.ficha.codigo_kh);
         const w6 = state.workerRes.get(i6.ficha.codigo_kh);
         cmp.hidden = false;
         cmp.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem">
-            <strong>Comparativa #5 vs #6 (frontera de selección)</strong>
+            <strong>Comparativa #5 vs #6 (frontera de selección oficial)</strong>
             <span style="color:var(--muted)">${describeDiff5vs6(i5, i6)}</span>
           </div>
           <div class="compare-grid mono">
             <div class="compare-head">Criterio</div>
             <div class="compare-head">#5 · ${i5.ficha.codigo_qu} / ${i5.ficha.codigo_kh}</div>
             <div class="compare-head">#6 · ${i6.ficha.codigo_qu} / ${i6.ficha.codigo_kh}</div>
-            <div>Puntaje total</div><div><strong>${i5.eval.puntaje.toFixed(1)} pts</strong></div><div>${i6.eval.puntaje.toFixed(1)} pts</div>
-            <div>Desbalance bloques</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} (${(i5.eval.bloques.sumas || [i5.eval.bloques.A, i5.eval.bloques.B]).join("/")})</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} (${(i6.eval.bloques.sumas || [i6.eval.bloques.A, i6.eval.bloques.B]).join("/")})</div>
-            <div>Pares · Color · Vacíos</div><div>${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}% · ${(i5.eval.bloques.vacios || [i5.eval.vaciosA, i5.eval.vaciosB]).join("/")}</div><div>${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}% · ${(i6.eval.bloques.vacios || [i6.eval.vaciosA, i6.eval.vaciosB]).join("/")}</div>
-            <div>p / q (BH)</div><div>${w5 ? `${w5.p.toFixed(4)} / ${w5.q.toFixed(4)}` : "…"}</div><div>${w6 ? `${w6.p.toFixed(4)} / ${w6.q.toFixed(4)}` : "…"}</div>
+            <div>Rasgos sig. (q &lt; 0.05)</div><div><strong>${w5 ? `${w5.nSig}/6` : "…"} (${i5.eval.nPresentes}/6 pres.)</strong></div><div>${w6 ? `${w6.nSig}/6` : "…"} (${i6.eval.nPresentes}/6 pres.)</div>
+            <div>Desbalance · Pares · Color</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} · ${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}%</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} · ${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}%</div>
+            <div>Jerarquía · Sumas rep. · Vacíos</div><div>${i5.eval.nJerarquia} · ${i5.eval.nSumasRep} · ${(i5.eval.bloques.vacios || [i5.eval.vaciosA, i5.eval.vaciosB]).join("/")}</div><div>${i6.eval.nJerarquia} · ${i6.eval.nSumasRep} · ${(i6.eval.bloques.vacios || [i6.eval.vaciosA, i6.eval.vaciosB]).join("/")}</div>
+            <div>Puntaje exploratorio</div><div>${i5.eval.puntaje.toFixed(1)} pts</div><div>${i6.eval.puntaje.toFixed(1)} pts</div>
           </div>
         `;
       } else {
@@ -788,8 +824,14 @@ import Base from "../layouts/Base.astro";
         } else if (msg.type === "done") {
           state.workerRes.clear();
           msg.resultados.forEach(r => state.workerRes.set(r.codigo_kh, r));
-          const sig = msg.resultados.filter(r => !r.esReferencia && r.q !== null && r.q < 0.05).length;
+          const sig = msg.resultados.filter(r => !r.esReferencia && r.nSig > 0).length;
           $("kpi-sig").textContent = String(sig);
+          if (state.filtered.length) {
+            const topOfficial = [...state.filtered].sort(officialCompare)[0];
+            const wt = state.workerRes.get(topOfficial.ficha.codigo_kh);
+            $("kpi-top").textContent = wt ? `${wt.nSig}/6 sig.` : `${topOfficial.eval.nPresentes}/6`;
+            $("kpi-top-kh").textContent = `${topOfficial.ficha.codigo_qu} / ${topOfficial.ficha.codigo_kh} (${topOfficial.eval.nPresentes}/6 pres.)`;
+          }
           $("worker-bar").style.width = "100%";
           $("worker-badge").textContent = `${nMezclas.toLocaleString("es-PE")} mezclas · listo`;
           renderPaso3Table();
@@ -867,8 +909,8 @@ import Base from "../layouts/Base.astro";
       $("p3-wcol").value = "20";
       $("p3-wc").value = "15";
       $("p3-tolc").value = "10";
-      $("p3-ignorar-vacios").checked = true;
-      $("p3-cola-bloques").checked = false;
+      $("p3-ignorar-vacios").checked = false;
+      $("p3-cola-bloques").checked = true;
       $("p4-mezclas").value = "2000";
       recomputeLive({ triggerWorker: true });
     });
@@ -909,12 +951,13 @@ import Base from "../layouts/Base.astro";
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
 
-    // Mini tabs Dispersión vs Sensibilidad
+    // Mini tabs Control vs Dispersión vs Sensibilidad
     document.querySelectorAll("[data-chart]").forEach(btn => {
       btn.addEventListener("click", () => {
         const c = btn.dataset.chart;
         state.activeRightChart = c;
         document.querySelectorAll("[data-chart]").forEach(b => b.classList.toggle("active", b.dataset.chart === c));
+        $("control-d3").hidden = c !== "control";
         $("scatter-d3").hidden = c !== "scatter";
         $("sensibilidad-d3").hidden = c !== "sens";
       });

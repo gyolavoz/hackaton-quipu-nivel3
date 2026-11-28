@@ -1,4 +1,4 @@
-import { pruebaMezclasHuanuco, benjaminiHochberg } from "./core.js";
+import { pruebaMezclasHuanuco, benjaminiHochberg, RASGOS_META } from "./core.js";
 
 self.onmessage = (event) => {
   const { type, fichas, opts, nMezclas, runId } = event.data || {};
@@ -21,20 +21,39 @@ self.onmessage = (event) => {
     self.postMessage({ type: "progress", runId, done: i + 1, total });
   }
 
-  // Benjamini-Hochberg solo sobre las fichas del corpus arqueológico (excluye la referencia QU1001)
+  // Benjamini-Hochberg independiente por cada uno de los 6 rasgos y el puntaje exploratorio,
+  // calculado estrictamente sobre las fichas del corpus arqueológico (excluye QU1001).
   const corpusIdx = [];
-  const corpusPs = [];
   raw.forEach((r, i) => {
     if (!r.esReferencia) {
       corpusIdx.push(i);
-      corpusPs.push(r.p);
     } else {
       r.q = null;
+      for (const m of RASGOS_META) r[m.qKey] = null;
+      r.nSig = RASGOS_META.filter(m => r.rasgos[m.key] && r[m.pKey] < 0.05).length;
     }
   });
-  const qCorpus = benjaminiHochberg(corpusPs);
-  corpusIdx.forEach((origI, j) => { raw[origI].q = qCorpus[j]; });
 
-  raw.sort((a, b) => b.puntaje - a.puntaje || a.p - b.p);
+  if (corpusIdx.length) {
+    const qExp = benjaminiHochberg(corpusIdx.map(i => raw[i].p));
+    corpusIdx.forEach((origI, j) => { raw[origI].q = qExp[j]; });
+
+    for (const m of RASGOS_META) {
+      const qTrait = benjaminiHochberg(corpusIdx.map(i => raw[i][m.pKey]));
+      corpusIdx.forEach((origI, j) => { raw[origI][m.qKey] = qTrait[j]; });
+    }
+
+    corpusIdx.forEach((origI) => {
+      const r = raw[origI];
+      r.nSig = RASGOS_META.filter(m => r.rasgos[m.key] && r[m.qKey] !== null && r[m.qKey] < 0.05).length;
+    });
+  }
+
+  raw.sort((a, b) =>
+    (b.nSig - a.nSig) ||
+    (b.nPresentes - a.nPresentes) ||
+    (b.puntaje - a.puntaje) ||
+    (a.p - b.p)
+  );
   self.postMessage({ type: "done", runId, resultados: raw });
 };
