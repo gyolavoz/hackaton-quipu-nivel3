@@ -286,7 +286,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const minStep = compact ? 4.2 : (n > 65 ? 8.5 : n > 45 ? 11.5 : 15);
   const margin = compact
     ? { top: 20, right: 10, bottom: 12, left: 10 }
-    : { top: 58, right: 18, bottom: 38, left: 18 };
+    : { top: 66, right: 18, bottom: 38, left: 18 };
 
   const baseW = compact ? 340 : Math.max(680, margin.left + margin.right + totalUnits * minStep);
   const innerW = baseW - margin.left - margin.right;
@@ -340,9 +340,9 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     if (gi % 2 === 0) {
       viewport.append("rect")
         .attr("x", gx0)
-        .attr("y", mainY - 12)
+        .attr("y", mainY - (compact ? 12 : 20))
         .attr("width", gw)
-        .attr("height", cordMaxLen + 20)
+        .attr("height", cordMaxLen + (compact ? 20 : 28))
         .attr("rx", 4)
         .attr("fill", "#EFE9DA")
         .attr("opacity", 0.55);
@@ -351,12 +351,12 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     if (!compact && (grupos.length <= 22 || gw > 26)) {
       viewport.append("line")
         .attr("x1", gx0 + 2).attr("x2", gx1 - 2)
-        .attr("y1", mainY - 15).attr("y2", mainY - 15)
+        .attr("y1", mainY - 23).attr("y2", mainY - 23)
         .attr("stroke", "#A89B87").attr("stroke-width", 1.2);
 
       viewport.append("text")
         .attr("x", (gx0 + gx1) / 2)
-        .attr("y", mainY - 22)
+        .attr("y", mainY - 30)
         .attr("text-anchor", "middle")
         .attr("font-size", "9.5px")
         .attr("font-family", "var(--mono)")
@@ -410,7 +410,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const cutX = boundaryX(cutIdx);
     viewport.append("line")
       .attr("x1", cutX).attr("x2", cutX)
-      .attr("y1", mainY - (compact ? 14 : 34))
+      .attr("y1", mainY - (compact ? 14 : 40))
       .attr("y2", mainY + cordMaxLen + (compact ? 6 : 20))
       .attr("stroke", "#9E2A2B")
       .attr("stroke-width", compact ? 1.5 : 2)
@@ -493,6 +493,16 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const pathD = `M ${cx} ${mainY} Q ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
 
     const gCord = cordsG.append("g").attr("class", "cord-node");
+    if (!compact) {
+      gCord.append("text")
+        .attr("x", cx)
+        .attr("y", mainY - 10)
+        .attr("text-anchor", "middle")
+        .attr("font-family", "var(--mono)")
+        .attr("font-size", n > 45 ? "6.5px" : "7.5px")
+        .attr("fill", "#8A7F70")
+        .text(c.posicion ?? i + 1);
+    }
     const outlineHex = d3.color(col.hex)?.darker(1.25)?.formatHex() || "#2A1E16";
     const plyLight = col.variegated && col.secondary
       ? col.secondary
@@ -509,8 +519,20 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .attr("cx", p2.x).attr("cy", p2.y)
         .attr("r", compact ? 1.8 : 2.8)
         .attr("fill", "#FFFDF9")
-        .attr("stroke", "#9A8F80")
+        .attr("stroke", c.estado_valor === "valor_de_nudo_cero_o_no_valido" ? "#9E2A2B" : "#9A8F80")
         .attr("stroke-width", 1.2);
+      if (!compact) {
+        const esInv = c.estado_valor === "valor_de_nudo_cero_o_no_valido";
+        gCord.append("text")
+          .attr("x", p2.x)
+          .attr("y", p2.y + 12)
+          .attr("text-anchor", "middle")
+          .attr("font-family", "var(--mono)")
+          .attr("font-size", "9px")
+          .attr("font-weight", esInv ? "700" : "500")
+          .attr("fill", esInv ? "#9E2A2B" : "#8A7F70")
+          .text(esInv ? "?" : "Ø");
+      }
     } else {
       // Contorno sutil para dar volumen cilíndrico
       gCord.append("path")
