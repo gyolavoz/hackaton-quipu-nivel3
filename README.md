@@ -2,6 +2,8 @@
 
 **Hackatón Global del Quipu 2026** · Pregunta principal: **Nivel 3** · Secundaria: **Nivel 2**
 
+**Demo (Vercel):** https://hackaton-quipu-nivel3.vercel.app
+
 ## Qué hace
 1. Formaliza una regla a partir del modelo de Huánuco (QU10001): dos bloques contiguos con sumas parecidas, con dos cuerdas de cola (25 y 26) repartidas una a cada bloque. La regla reproduce 2,000 / 1,880 (`npm run huanuco`).
 2. Aplica la regla a las fichas del corpus (filtros en `USO_DEL_CORPUS.md`).

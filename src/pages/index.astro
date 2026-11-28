@@ -3,25 +3,68 @@ import Base from "../layouts/Base.astro";
 ---
 <Base title="Quipu · Nivel 3 — ¿regularidad o coincidencia?">
   <h1>¿Regularidad o coincidencia?</h1>
-  <p id="resumen">Cargando…</p>
-  <label>Umbral regla ingenua (desbalance &lt; <span id="tv">2</span>%)
-    <input id="tol" type="range" min="0.5" max="10" step="0.5" value="2" />
-  </label>
-  <p id="ingenuo"></p>
-  <canvas id="hist" width="900" height="220"></canvas>
-  <table>
-    <thead><tr><th>Ficha</th><th>n</th><th>Completitud</th><th>A</th><th>B</th><th>Desbalance</th><th>p</th><th>q (BH)</th></tr></thead>
-    <tbody id="tb"></tbody>
-  </table>
+  <p class="lead">Hackatón Global del Quipu 2026 · Pregunta principal: <b>Nivel 3</b> · Secundaria: Nivel 2.
+    Buscamos en el corpus quipus con la forma del quipu de Huánuco y probamos si esa forma es intencional o fruto del azar.</p>
+
+  <section>
+    <h2>Prueba básica (v0): dos bloques con sumas parecidas</h2>
+    <p class="nota">Regla: ¿se puede partir la ficha en dos bloques de cuerdas seguidas cuyas sumas difieran poco, como Huánuco (2,000 / 1,880)?
+      Luego se mezclan las cuerdas al azar miles de veces para ver si el parecido aparece igual de seguido.</p>
+    <p id="resumen">Cargando…</p>
+    <label>Umbral regla ingenua (desbalance &lt; <span id="tv">2</span>%)
+      <input id="tol" type="range" min="0.5" max="10" step="0.5" value="2" />
+    </label>
+    <p id="ingenuo"></p>
+    <canvas id="hist" width="900" height="220"></canvas>
+    <p class="nota">Barras: distribución en las mezclas al azar. Línea roja: valor real de la ficha. Haz clic en una fila para verla.</p>
+    <table>
+      <thead><tr><th>Ficha</th><th>n</th><th>Completitud</th><th>A</th><th>B</th><th>Desbalance</th><th>p</th><th>q (BH)</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <p class="conclusion">Conclusión: que dos bloques sumen parecido, por sí solo, es coincidencia aritmética. Por eso la firma tiene que ser más estricta.</p>
+  </section>
+
+  <section>
+    <h2>Paso 1 del embudo: quipus de números redondos</h2>
+    <p class="nota">Huánuco es un quipu de planificación: el 100 % de sus valores son múltiplos de 10 (cuotas como 400, 150, 40, 500).
+      La mayoría de los quipus registran números irregulares, típicos de un conteo. Variable usada: solo <code>valor</code>; los vacíos no cuentan como cero.</p>
+    <h3>Embudo</h3>
+    <table>
+      <thead><tr><th>Paso</th><th>Criterio</th><th>Fichas</th></tr></thead>
+      <tbody id="embudo"></tbody>
+    </table>
+    <h3>Sensibilidad a los umbrales</h3>
+    <p class="nota">Los umbrales (mínimo de cuerdas y % de redondos) son una decisión del equipo. Cada casilla indica cuántas fichas pasan con esa combinación.</p>
+    <table>
+      <thead id="sens-h"></thead>
+      <tbody id="sens"></tbody>
+    </table>
+    <p id="sens-concl" class="conclusion"></p>
+    <h3>Fichas que pasan el filtro</h3>
+    <table>
+      <thead><tr><th>Ficha</th><th>Cuerdas</th><th>Con valor</th><th>Redondos</th><th>% redondos</th></tr></thead>
+      <tbody id="pasan"></tbody>
+    </table>
+    <p class="nota">Siguiente paso: revisar estas fichas una por una frente a Huánuco (grupos, bloques, pares iguales, cuerdas finales) y aplicarles la prueba de mezclas.</p>
+  </section>
 </Base>
 
+<style>
+  .lead{font-size:1.05rem;line-height:1.5}
+  section{margin-top:2.5rem}
+  .nota{color:#666;font-size:14px;line-height:1.5}
+  .conclusion{font-weight:600;margin-top:1rem}
+  h3{margin-top:1.5rem}
+  #embudo td:nth-child(2){text-align:left}
+</style>
+
 <script>
-  // Lee resultados derivados (public/resultados.json), generados con `npm run analizar`.
+  // Lee solo resultados derivados (sin valores de cuerdas): resultados.json (v0) y redondos.json (paso 1).
   type Res = { codigo_qu: string; codigo_kh: string; n: number; completitud: number; A: number; B: number;
                desbalance: number; p: number; q: number; nulos: number[] };
   const $ = (id: string) => document.getElementById(id)!;
 
-  async function main() {
+  async function v0() {
     const data = await (await fetch("/resultados.json")).json();
     const R: Res[] = data.resultados, s = data.resumen;
     $("resumen").textContent = `${s.elegibles} de ${s.fichas} fichas evaluadas · ${data.parametros.nMezclas} mezclas por ficha · ${s.sobreviven} sobreviven a la prueba (q < 0.05)`;
@@ -39,7 +82,7 @@ import Base from "../layouts/Base.astro";
        <td>${r.desbalance}</td><td>${r.p.toFixed(4)}</td><td class="${r.q < 0.05 ? "ok" : ""}">${r.q}</td></tr>`).join("");
 
     const cv = $("hist") as HTMLCanvasElement, g = cv.getContext("2d")!;
-    const hist = (r: Res) => { // distribución de desbalance en las mezclas vs. valor real (rojo)
+    const hist = (r: Res) => {
       g.clearRect(0, 0, cv.width, cv.height);
       const max = Math.max(...r.nulos, r.desbalance) || 1, bins = new Array(40).fill(0);
       r.nulos.forEach(v => bins[Math.min(39, Math.floor((v / max) * 40))]++);
@@ -47,10 +90,32 @@ import Base from "../layouts/Base.astro";
       g.fillStyle = "#b9a77a";
       bins.forEach((b, i) => g.fillRect(i * w, cv.height - 20 - (b / top) * 180, w - 2, (b / top) * 180));
       g.fillStyle = "#c0392b"; g.fillRect((r.desbalance / max) * cv.width, 10, 3, cv.height - 30);
-      g.fillStyle = "#222"; g.fillText(`${r.codigo_kh}: real (rojo) vs. ${r.nulos.length} mezclas · p=${r.p.toFixed(4)}`, 8, cv.height - 5);
+      g.fillStyle = "#222"; g.font = "13px system-ui";
+      g.fillText(`${r.codigo_kh}: real (rojo) vs. muestra de ${r.nulos.length} de ${data.parametros.nMezclas} mezclas · p=${r.p.toFixed(4)}`, 8, cv.height - 5);
     };
     $("tb").onclick = e => { const tr = (e.target as HTMLElement).closest("tr"); if (tr?.dataset.i) hist(R[+tr.dataset.i]); };
     hist(R[0]);
   }
-  main();
+
+  async function paso1() {
+    const d = await (await fetch("/redondos.json")).json();
+    $("embudo").innerHTML = d.embudo.map((e: any) =>
+      `<tr><td>${e.paso}</td><td>${e.criterio}</td><td><b>${e.fichas}</b></td></tr>`).join("");
+
+    const cols = Object.keys(d.sensibilidad[0]).filter(k => k.endsWith("%"));
+    $("sens-h").innerHTML = `<tr><th>Mín. cuerdas con valor</th><th>Evaluadas</th>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+    $("sens").innerHTML = d.sensibilidad.map((f: any) =>
+      `<tr><td>${f.minCuerdas}</td><td>${f.fichasEvaluadas}</td>${cols.map(c => {
+        const marcada = f.minCuerdas === d.parametros.minCuerdas && c === `${Math.round(d.parametros.minPorcentaje * 100)}%`;
+        return `<td>${marcada ? `<b>${f[c]}</b>` : f[c]}</td>`;
+      }).join("")}</tr>`).join("");
+    const pct = d.sensibilidad.flatMap((f: any) => cols.map(c => f[c] / f.fichasEvaluadas));
+    $("sens-concl").textContent = `Con cualquier combinación, los quipus de números redondos son entre el ${Math.floor(Math.min(...pct) * 100)} % y el ${Math.ceil(Math.max(...pct) * 100)} % de las fichas evaluables: un rasgo raro en el corpus.`;
+
+    $("pasan").innerHTML = d.pasan.map((r: any) =>
+      `<tr><td>${r.codigo_qu} / ${r.codigo_kh}</td><td>${r.cuerdas}</td><td>${r.conValor}</td><td>${r.redondos}</td>
+       <td class="${r.porcentaje === 1 ? "ok" : ""}">${Math.round(r.porcentaje * 1000) / 10} %</td></tr>`).join("");
+  }
+
+  v0(); paso1();
 </script>
