@@ -256,7 +256,7 @@ import Base from "../layouts/Base.astro";
                 <div class="zoom-controls">
                   <button class="zoom-btn" id="btn-show-subs" title="Mostrar u ocultar cuerdas subsidiarias (niveles 2 y 3)">Ramas: Sí</button>
                   <button class="zoom-btn" id="btn-length-mode" title="Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)">Largo: Valor</button>
-                  <a class="zoom-btn" id="btn-photo" target="_blank" rel="noopener noreferrer" hidden style="text-decoration:none">Foto ↗</a>
+                  <button class="zoom-btn" id="btn-photo" hidden title="Abrir foto real del quipu en visor flotante">Foto</button>
                 </div>
                 <div class="zoom-controls" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
                   <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
@@ -361,6 +361,26 @@ import Base from "../layouts/Base.astro";
         </div>
       </section>
     </main>
+  </div>
+
+  <div id="photo-modal" class="photo-modal no-print" hidden role="dialog" aria-label="Foto del quipu">
+    <div class="photo-modal-head" id="photo-modal-head" title="Arrastra para mover · Esquina inferior derecha para agrandar o achicar">
+      <div style="min-width:0;flex:1">
+        <div class="photo-modal-title" id="photo-modal-title">Quipu</div>
+        <div class="photo-modal-sub" id="photo-modal-sub"></div>
+      </div>
+      <div class="zoom-controls" style="flex-shrink:0">
+        <button class="zoom-btn" id="pm-zoom-out" title="Alejar foto">−</button>
+        <button class="zoom-btn" id="pm-zoom-reset" title="Restablecer zoom (doble clic)">100%</button>
+        <button class="zoom-btn" id="pm-zoom-in" title="Acercar foto">+</button>
+        <a class="zoom-btn" id="pm-open-ext" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Abrir imagen en una ventana aparte">↗</a>
+        <button class="zoom-btn" id="pm-close" aria-label="Cerrar" title="Cerrar (Esc)">✕</button>
+      </div>
+    </div>
+    <div class="photo-modal-body" id="photo-modal-body" title="Rueda para hacer zoom · Arrastra para mover imagen · Doble clic para restablecer">
+      <img id="photo-modal-img" alt="Fotografía arqueológica del quipu" />
+      <div class="photo-modal-status" id="photo-modal-status" hidden></div>
+    </div>
   </div>
 
   <div id="cord-tooltip" class="tooltip"></div>
@@ -623,8 +643,7 @@ import Base from "../layouts/Base.astro";
 
       const photoBtn = $("btn-photo");
       photoBtn.hidden = !f.image_url;
-      photoBtn.href = f.image_url || "#";
-      photoBtn.title = f.image_url ? `Abrir foto real del quipu (${f.codigo_kh}) en Khipu Field Guide` : "";
+      photoBtn.title = f.image_url ? `Ver foto real del quipu (${f.codigo_kh}) en visor flotante` : "";
 
       const hasRealLen = f.cuerdas.some(c => c.longitud_cm != null && c.longitud_cm > 0);
       const lenBtn = $("btn-length-mode");
@@ -825,7 +844,7 @@ import Base from "../layouts/Base.astro";
             </ul>
             <div style="display:flex;gap:0.4rem" class="no-print">
               <button class="btn" style="flex:1" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
-              ${f.image_url ? `<a class="btn" href="${f.image_url}" target="_blank" rel="noopener noreferrer" title="Abrir foto real en Khipu Field Guide">Ver foto ↗</a>` : ""}
+              ${f.image_url ? `<button class="btn" data-photo-kh="${f.codigo_kh}" title="Ver foto real del quipu en visor flotante">Ver foto</button>` : ""}
             </div>
           </article>
         `;
@@ -1057,12 +1076,137 @@ import Base from "../layouts/Base.astro";
     });
 
     $("finalists-grid").addEventListener("click", (e) => {
+      const photoBtn = e.target.closest("[data-photo-kh]");
+      if (photoBtn) {
+        const found = state.allFichas.find(x => x.codigo_kh === photoBtn.dataset.photoKh);
+        if (found) openPhotoModal(found);
+        return;
+      }
       const btn = e.target.closest("[data-inspect]");
       if (!btn) return;
       state.selectedKh = btn.dataset.inspect;
       switchView("dashboard");
       renderAllViews();
     });
+
+    // ---------- Modal flotante movible y redimensionable para fotos ----------
+    const pmState = { scale: 1, tx: 0, ty: 0, positioned: false };
+    const photoModal = $("photo-modal");
+    const photoImg = $("photo-modal-img");
+    const photoStatus = $("photo-modal-status");
+    const photoBody = $("photo-modal-body");
+
+    function applyPhotoTransform() {
+      photoImg.style.transform = `translate(${pmState.tx}px, ${pmState.ty}px) scale(${pmState.scale})`;
+      $("pm-zoom-reset").textContent = `${Math.round(pmState.scale * 100)}%`;
+    }
+
+    function openPhotoModal(f) {
+      if (!f?.image_url) return;
+      $("photo-modal-title").textContent = `${f.codigo_qu} / ${f.codigo_kh}${f.alias ? ` · ${f.alias}` : ""}`;
+      $("photo-modal-sub").textContent = [f.provenance, f.museum].filter(Boolean).join(" · ") || "Khipu Field Guide";
+      $("pm-open-ext").href = f.image_url;
+
+      pmState.scale = 1;
+      pmState.tx = 0;
+      pmState.ty = 0;
+      applyPhotoTransform();
+
+      if (!pmState.positioned) {
+        const w = Math.min(540, window.innerWidth - 32);
+        const h = Math.min(440, window.innerHeight - 32);
+        photoModal.style.width = `${w}px`;
+        photoModal.style.height = `${h}px`;
+        photoModal.style.left = `${Math.max(16, Math.round(window.innerWidth - w - 28))}px`;
+        photoModal.style.top = `${Math.max(16, Math.round((window.innerHeight - h) / 2))}px`;
+        pmState.positioned = true;
+      }
+
+      photoImg.hidden = true;
+      photoStatus.hidden = false;
+      photoStatus.textContent = "Cargando foto…";
+      photoModal.hidden = false;
+      photoImg.src = f.image_url;
+    }
+
+    photoImg.addEventListener("load", () => {
+      photoImg.hidden = false;
+      photoStatus.hidden = true;
+    });
+    photoImg.addEventListener("error", () => {
+      photoImg.hidden = true;
+      photoStatus.hidden = false;
+      const extUrl = $("pm-open-ext").href;
+      photoStatus.innerHTML = `No se pudo incrustar la imagen aquí.<br><a href="${extUrl}" target="_blank" rel="noopener noreferrer">Abrir foto en ventana aparte ↗</a>`;
+    });
+
+    $("btn-photo").addEventListener("click", () => {
+      const f = state.selectedKh === HUANUCO_REF.codigo_kh
+        ? HUANUCO_REF
+        : state.allFichas.find(x => x.codigo_kh === state.selectedKh);
+      if (f) openPhotoModal(f);
+    });
+    $("pm-close").addEventListener("click", () => { photoModal.hidden = true; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !photoModal.hidden) photoModal.hidden = true;
+    });
+
+    $("pm-zoom-in").addEventListener("click", () => {
+      pmState.scale = Math.min(6, +(pmState.scale * 1.28).toFixed(3));
+      applyPhotoTransform();
+    });
+    $("pm-zoom-out").addEventListener("click", () => {
+      pmState.scale = Math.max(0.5, +(pmState.scale / 1.28).toFixed(3));
+      if (pmState.scale <= 1) { pmState.tx = 0; pmState.ty = 0; }
+      applyPhotoTransform();
+    });
+    $("pm-zoom-reset").addEventListener("click", () => {
+      pmState.scale = 1; pmState.tx = 0; pmState.ty = 0;
+      applyPhotoTransform();
+    });
+
+    photoBody.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      pmState.scale = Math.max(0.5, Math.min(6, +(pmState.scale * factor).toFixed(3)));
+      if (pmState.scale <= 1) { pmState.tx = 0; pmState.ty = 0; }
+      applyPhotoTransform();
+    }, { passive: false });
+    photoBody.addEventListener("dblclick", () => {
+      pmState.scale = 1; pmState.tx = 0; pmState.ty = 0;
+      applyPhotoTransform();
+    });
+
+    // Arrastrar ventana del modal desde su cabecera
+    let modalDrag = null;
+    $("photo-modal-head").addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button, a")) return;
+      const rect = photoModal.getBoundingClientRect();
+      modalDrag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+      $("photo-modal-head").setPointerCapture(e.pointerId);
+    });
+    $("photo-modal-head").addEventListener("pointermove", (e) => {
+      if (!modalDrag) return;
+      const nx = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - modalDrag.dx));
+      const ny = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - modalDrag.dy));
+      photoModal.style.left = `${nx}px`;
+      photoModal.style.top = `${ny}px`;
+    });
+    $("photo-modal-head").addEventListener("pointerup", () => { modalDrag = null; });
+
+    // Arrastrar imagen dentro del modal para moverla cuando hay zoom
+    let imgPan = null;
+    photoBody.addEventListener("pointerdown", (e) => {
+      imgPan = { x: e.clientX - pmState.tx, y: e.clientY - pmState.ty };
+      photoBody.setPointerCapture(e.pointerId);
+    });
+    photoBody.addEventListener("pointermove", (e) => {
+      if (!imgPan) return;
+      pmState.tx = e.clientX - imgPan.x;
+      pmState.ty = e.clientY - imgPan.y;
+      applyPhotoTransform();
+    });
+    photoBody.addEventListener("pointerup", () => { imgPan = null; });
 
     $("csv-input").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
