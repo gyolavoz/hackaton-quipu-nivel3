@@ -1,0 +1,983 @@
+---
+import Base from "../layouts/Dashboard.astro";
+---
+<Base title="Análisis de Quipus">
+  <div class="dash-layout" id="drop-zone">
+    <!-- BARRA LATERAL DE PARÁMETROS -->
+    <aside class="sidebar">
+      <div class="param-group">
+        <div class="param-group-title">
+          <span>Datos</span>
+          <span class="help-tip" tabindex="0" data-tip="Carga el archivo CSV oficial del corpus (o arrastra otro CSV sobre la ventana). Todo se procesa localmente en tu navegador.">?</span>
+        </div>
+        <div style="display:flex;gap:0.4rem">
+          <label class="btn primary" for="csv-input" style="flex:1">Cargar CSV</label>
+          <button class="btn" id="btn-reload-local" title="Recargar archivo local">Recargar</button>
+        </div>
+        <input id="csv-input" type="file" accept=".csv,text/csv" hidden />
+        <div class="mono" id="csv-source-detail" style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          Cargando CSV…
+        </div>
+      </div>
+
+      <div class="param-group grow-sm">
+        <div class="param-group-title">
+          <span>Números redondos</span>
+          <span class="help-tip" tabindex="0" data-tip="Primer filtro: separa los quipus con mayoría de múltiplos exactos (típicos de planificación, como Huánuco). No depende del orden de las cuerdas.">?</span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p1-min">Mín. cuerdas con valor</label>
+              <span class="help-tip" tabindex="0" data-tip="Descarta fichas muy cortas o casi vacías antes de calcular el porcentaje de números redondos.">?</span>
+            </span>
+            <span class="ctrl-val" id="p1-min-val">10</span>
+          </div>
+          <input id="p1-min" type="range" min="3" max="25" step="1" value="10" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p1-pct">% mínimo de múltiplos</label>
+              <span class="help-tip" tabindex="0" data-tip="Porcentaje mínimo de cuerdas con valor que deben ser múltiplos exactos de la base elegida.">?</span>
+            </span>
+            <span class="ctrl-val" id="p1-pct-val">80%</span>
+          </div>
+          <input id="p1-pct" type="range" min="50" max="100" step="5" value="80" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p1-base">Base numérica</label>
+              <span class="help-tip" tabindex="0" data-tip="Divisor usado para considerar un número como redondo (por defecto ×10, como en Huánuco).">?</span>
+            </span>
+            <span class="ctrl-val" id="p1-base-val">×10</span>
+          </div>
+          <select id="p1-base">
+            <option value="10" selected>Múltiplos de 10</option>
+            <option value="5">Múltiplos de 5</option>
+            <option value="20">Múltiplos de 20</option>
+            <option value="50">Múltiplos de 50</option>
+            <option value="100">Múltiplos de 100</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="param-group grow-lg">
+        <div class="param-group-title">
+          <span>Regla por grupos</span>
+          <span class="help-tip" tabindex="0" data-tip="Calcula un puntaje de 0 a 100 combinando bloques contiguos por grupos, pares seguidos, coherencia de color Ascher y cola final.">?</span>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-k">División en bloques</label>
+              <span class="help-tip" tabindex="0" data-tip="LEYENDA DE BLOQUES: • 2 bloques (Dual / Huánuco): Estatal vs Local (modelo QU1001). • 3 bloques (Tripartito): posible reparto en tres partes (ej. Inca, culto/Sol y comunidad). • 4 bloques (Cuatripartito): 4 suyus o 4 waranqas / sub-bloques (Murra 1983).">?</span>
+            </span>
+          </div>
+          <select id="p3-k">
+            <option value="2" selected>2 bloques · Dual (Huánuco)</option>
+            <option value="3">3 bloques · Tripartito</option>
+            <option value="4">4 bloques · Cuatripartito</option>
+          </select>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wb">Peso bloques</label>
+              <span class="help-tip" tabindex="0" data-tip="Importancia de que los grupos contiguos puedan dividirse en dos mitades (A y B) con sumas parecidas.">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-wb-val">40</span>
+          </div>
+          <input id="p3-wb" type="range" min="0" max="100" step="5" value="40" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-tolb">Tolerancia desbalance</label>
+              <span class="help-tip" tabindex="0" data-tip="Diferencia relativa máxima permitida entre Bloque A y Bloque B para seguir sumando puntos.">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-tolb-val">10%</span>
+          </div>
+          <input id="p3-tolb" type="range" min="2" max="30" step="1" value="10" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wp">Peso pares seguidos</label>
+              <span class="help-tip" tabindex="0" data-tip="Importancia de encontrar pares de cuerdas adyacentes con el mismo valor positivo (ej. 400 y 400).">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-wp-val">25</span>
+          </div>
+          <input id="p3-wp" type="range" min="0" max="100" step="5" value="25" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wcol">Peso patrón de color</label>
+              <span class="help-tip" tabindex="0" data-tip="Coherencia cromática dentro de cada grupo (códigos Ascher), midiendo repetición por grupo sin asumir que un color equivalga siempre a un mismo servicio.">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-wcol-val">20</span>
+          </div>
+          <input id="p3-wcol" type="range" min="0" max="100" step="5" value="20" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-wc">Peso 2 cuerdas finales</label>
+              <span class="help-tip" tabindex="0" data-tip="Importancia de que las dos últimas cuerdas tengan valores iguales o muy cercanos (como 500 y 500).">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-wc-val">15</span>
+          </div>
+          <input id="p3-wc" type="range" min="0" max="100" step="5" value="15" />
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-head">
+            <span class="ctrl-label-wrap">
+              <label for="p3-tolc">Tolerancia cola final</label>
+              <span class="help-tip" tabindex="0" data-tip="Margen de diferencia relativa aceptado entre las dos últimas cuerdas (0% = deben ser idénticas).">?</span>
+            </span>
+            <span class="ctrl-val" id="p3-tolc-val">10%</span>
+          </div>
+          <input id="p3-tolc" type="range" min="0" max="25" step="1" value="10" />
+        </div>
+        <label class="check-row">
+          <input id="p3-ignorar-vacios" type="checkbox" checked />
+          <span>Ignorar vacíos al final</span>
+          <span class="help-tip" tabindex="0" data-tip="Si está activo, toma las últimas 2 cuerdas que sí tienen valor en lugar de exigir que las 2 últimas físicas no sean vacías.">?</span>
+        </label>
+        <label class="check-row">
+          <input id="p3-cola-bloques" type="checkbox" />
+          <span>Repartir cola a A y B</span>
+          <span class="help-tip" tabindex="0" data-tip="Suma las 2 últimas cuerdas una al Bloque A y otra al Bloque B antes de medir el desbalance (como en QU10001).">?</span>
+        </label>
+      </div>
+
+      <div class="param-group">
+        <div class="param-group-title">
+          <span>Prueba de mezclas</span>
+          <span class="help-tip" tabindex="0" data-tip="Reordena al azar los valores dentro de cada quipu N veces para comprobar si el puntaje observado es real o fruto del azar.">?</span>
+        </div>
+        <div style="display:flex;gap:0.4rem">
+          <select id="p4-mezclas" style="flex:1">
+            <option value="500">500 mezclas</option>
+            <option value="1000">1,000 mezclas</option>
+            <option value="2000" selected>2,000 mezclas</option>
+            <option value="5000">5,000 mezclas</option>
+            <option value="10000">10,000 mezclas</option>
+          </select>
+          <button class="btn primary" id="btn-run-worker">Mezclar</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn" id="btn-reset" style="flex:1">Restablecer</button>
+        <button class="btn" id="btn-print" style="flex:1">Imprimir</button>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="main-pane">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="status-pill">
+            <span class="dot" id="status-dot"></span>
+            <span id="status-text">Cargando corpus…</span>
+          </div>
+          <span class="mono" id="worker-badge" style="font-size:11.5px;color:var(--muted)"></span>
+        </div>
+
+        <div class="tabs no-print">
+          <button class="tab-btn active" data-view="dashboard">Panel</button>
+          <button class="tab-btn" data-view="finalistas">Top 5 finalistas</button>
+        </div>
+      </header>
+
+      <div class="drop-banner" style="display:block">
+        <strong>Laboratorio en vivo · regla en evaluación.</strong>&nbsp;        El puntaje (bloques, pares, cierre) y sus pesos todavía se están definiendo con el equipo; el ranking puede diferir de la&nbsp;<a href="/fichas">revisión visual del paso 2</a>.&nbsp;<a href="/">← Volver al resumen</a>
+      </div>
+
+      <div id="missing-csv" class="drop-banner" hidden>
+        <strong>Carga el CSV oficial para empezar.</strong>&nbsp;        Descárgalo de <a href="https://hackatonquipu.com/recursos/quipus_hackathon_csv.zip" target="_blank" rel="noopener">hackatonquipu.com</a>,
+        descomprímelo y arrástralo aquí o usa <strong>Cargar CSV</strong> en la barra lateral. Se procesa solo en tu navegador: no se sube a ningún servidor.
+      </div>
+
+      <!-- KPI STRIP -->
+      <section class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">Corpus</div>
+          <div class="kpi-val" id="kpi-corpus">—</div>
+          <div class="kpi-sub" id="kpi-cuerdas">cuerdas totales</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Evaluadas</span>
+            <span class="help-tip" tabindex="0" data-tip="Fichas del corpus que alcanzan el mínimo de cuerdas con valor. Las restantes se reportan como no evaluables para no forzar resultados.">?</span>
+          </div>
+          <div class="kpi-val" id="kpi-eval">—</div>
+          <div class="kpi-sub" id="kpi-noeval">cumplen mín. cuerdas</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Redondas</span>
+            <span class="help-tip" tabindex="0" data-tip="Fichas evaluadas que superan el porcentaje mínimo de valores múltiplos de la base.">?</span>
+          </div>
+          <div class="kpi-val" id="kpi-pass" style="color:var(--accent)">—</div>
+          <div class="kpi-sub" id="kpi-pct">% del subconjunto</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Mejor puntaje</span>
+            <span class="help-tip" tabindex="0" data-tip="Mayor puntaje compuesto (0–100) según los pesos actuales de bloques, pares y cola.">?</span>
+          </div>
+          <div class="kpi-val" id="kpi-top">—</div>
+          <div class="kpi-sub" id="kpi-top-kh">ficha líder</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Sobreviven (q &lt; 0.05)</span>
+            <span class="help-tip" tabindex="0" data-tip="Fichas cuyo p-valor sigue siendo significativo (< 0.05) tras aplicar la corrección de Benjamini-Hochberg por comparaciones múltiples.">?</span>
+          </div>
+          <div class="kpi-val" id="kpi-sig" style="color:var(--ok)">—</div>
+          <div class="kpi-sub">corrección Benjamini-Hochberg</div>
+        </div>
+      </section>
+
+      <!-- VISTA 1: PANEL BENTO -->
+      <div id="view-dashboard">
+        <!-- FILA 1: QUIPU D3 + HISTOGRAMA D3 -->
+        <div class="bento-row">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
+                  <span>Quipu seleccionado</span>
+                  <span class="help-tip" tabindex="0" data-tip="Cuerdas torcidas en colores Ascher con nudos decimales incas (nudo simple para ×10/×100, en ocho para 1 y largo para 2–9). Usa la rueda o los botones para hacer zoom y arrastra para desplazarte.">?</span>
+                </div>
+                <div class="panel-sub mono" id="selected-meta">—</div>
+              </div>
+              <div class="zoom-controls no-print" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
+                <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
+                <button class="zoom-btn" id="btn-zoom-reset" title="Restablecer zoom">100%</button>
+                <button class="zoom-btn" id="btn-zoom-in" aria-label="Acercar">+</button>
+              </div>
+            </div>
+            <div class="chip-strip" id="ficha-chips"></div>
+            <div class="stage" id="quipu-d3"></div>
+            <div class="legend-row" id="quipu-legend">
+              <span class="legend-item"><span class="swatch" style="background:#2d4a68"></span> Bloque A</span>
+              <span class="legend-item"><span class="swatch" style="background:#9a6e1c"></span> Bloque B</span>
+              <span class="legend-item"><span class="swatch" style="background:#9e2a2b"></span> Corte entre grupos</span>
+              <span class="legend-item"><span class="swatch" style="background:#c48f2a"></span> Arco = par seguido</span>
+              <span class="legend-item"><span class="swatch" style="background:#fffdf9;border-style:dashed"></span> Vacío (no suma)</span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
+                  <span>Distribución de mezclas</span>
+                  <span class="help-tip" tabindex="0" data-tip="Compara el puntaje real (línea roja) contra los puntajes obtenidos al mezclar aleatoriamente las cuerdas. Barras rojas = mezclas iguales o mejores que el real.">?</span>
+                </div>
+                <div class="panel-sub" id="hist-sub">Distribución nula vs. puntaje observado</div>
+              </div>
+              <span id="sig-badge-wrap"></span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="worker-bar"></div></div>
+            <div class="stage" id="hist-d3"></div>
+            <div class="stat-grid" id="stat-grid"></div>
+          </section>
+        </div>
+
+        <!-- FILA 2: TABLA + DISPERSIÓN/SENSIBILIDAD D3 -->
+        <div class="bento-row">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Ranking de candidatas</div>
+                <div class="panel-sub">Haz clic en las cabeceras para ordenar o en una fila para inspeccionar</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-sort="kh">Ficha</th>
+                    <th data-sort="alias">Alias</th>
+                    <th data-sort="n">Cuerdas</th>
+                    <th data-sort="grupos">Grp</th>
+                    <th>Bloques</th>
+                    <th data-sort="desbalance" title="Diferencia relativa |A-B| / (A+B)">Desbal.</th>
+                    <th data-sort="nPares" title="Cuerdas adyacentes con el mismo valor positivo">Pares</th>
+                    <th data-sort="scoreColor" title="Coherencia cromática intra-grupo (Ascher)">Color</th>
+                    <th data-sort="puntaje" title="Puntaje compuesto de forma (0 a 100)">Puntaje</th>
+                    <th data-sort="p" title="Proporción de mezclas aleatorias >= puntaje real">p (azar)</th>
+                    <th data-sort="q" title="p-valor ajustado con Benjamini-Hochberg">q (BH)</th>
+                  </tr>
+                </thead>
+                <tbody id="ranking-tb"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
+                  <span id="diag-right-title">Dispersión y sensibilidad</span>
+                  <span class="help-tip" tabindex="0" data-tip="Dispersión: relación entre desbalance A/B y puntaje (haz clic en un punto para seleccionarlo). Sensibilidad: cuántas fichas pasan con distintos umbrales.">?</span>
+                </div>
+                <div class="panel-sub" id="diag-right-sub">Haz clic en un punto para seleccionar la ficha</div>
+              </div>
+              <div class="tabs">
+                <button class="tab-btn active" data-chart="scatter">Dispersión</button>
+                <button class="tab-btn" data-chart="sens">Sensibilidad</button>
+              </div>
+            </div>
+            <div class="stage" id="scatter-d3"></div>
+            <div class="stage" id="sensibilidad-d3" hidden></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- VISTA 2: TOP 5 FINALISTAS -->
+      <section id="view-finalistas" hidden>
+        <div class="panel" style="height:auto">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Top 5 finalistas</div>
+              <div class="panel-sub">Ordenadas por puntaje compuesto y acompañadas de su resultado en la prueba de mezclas</div>
+            </div>
+          </div>
+          <div class="finalists-grid" id="finalists-grid"></div>
+          <div id="compare-5-6" class="compare-card" hidden></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="cord-tooltip" class="tooltip"></div>
+
+  <script>
+    import {
+      parseCSV,
+      buildFichas,
+      filtroNumerosRedondos,
+      tablaSensibilidad,
+      evaluarFormaHuanuco,
+      porcentajeRedondos,
+      HUANUCO_REF,
+    } from "../lib/core.js";
+    import {
+      renderSensibilidadD3,
+      renderQuipuD3,
+      renderHistogramaD3,
+      renderScatterD3,
+    } from "../lib/charts.js";
+
+    const $ = (id) => document.getElementById(id);
+    const tooltipEl = $("cord-tooltip");
+
+    const state = {
+      allFichas: [],
+      totalRows: 0,
+      filtered: [],
+      refItem: null,
+      selectedKh: null,
+      workerRes: new Map(),
+      worker: null,
+      runId: 0,
+      debounceTimer: null,
+      sortKey: "puntaje",
+      sortDir: -1,
+      activeView: "dashboard",
+      activeRightChart: "scatter",
+      quipuZoom: null,
+    };
+
+    function getPaso1Params() {
+      return {
+        minCuerdas: Number($("p1-min").value),
+        minPorcentaje: Number($("p1-pct").value) / 100,
+        base: Number($("p1-base").value),
+      };
+    }
+
+    function getPaso3Opts() {
+      return {
+        nBloques: Number($("p3-k").value),
+        wBloques: Number($("p3-wb").value),
+        tolBloques: Number($("p3-tolb").value) / 100,
+        wPares: Number($("p3-wp").value),
+        wColor: Number($("p3-wcol").value),
+        wCola: Number($("p3-wc").value),
+        tolCola: Number($("p3-tolc").value) / 100,
+        ignorarVaciosCola: $("p3-ignorar-vacios").checked,
+        usarColaEnBloques: $("p3-cola-bloques").checked,
+      };
+    }
+
+    function syncLabels() {
+      const p1 = getPaso1Params();
+      $("p1-min-val").textContent = String(p1.minCuerdas);
+      $("p1-pct-val").textContent = `${Math.round(p1.minPorcentaje * 100)}%`;
+      $("p1-base-val").textContent = `×${p1.base}`;
+
+      const k = Number($("p3-k").value);
+      $("p3-cola-bloques").disabled = k !== 2;
+      $("p3-wb-val").textContent = $("p3-wb").value;
+      $("p3-tolb-val").textContent = `${$("p3-tolb").value}%`;
+      $("p3-wp-val").textContent = $("p3-wp").value;
+      $("p3-wcol-val").textContent = $("p3-wcol").value;
+      $("p3-wc-val").textContent = $("p3-wc").value;
+      $("p3-tolc-val").textContent = `${$("p3-tolc").value}%`;
+
+      const blockSwatches = [
+        `<span class="legend-item"><span class="swatch" style="background:#2d4a68"></span> Bloque A</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#9a6e1c"></span> Bloque B</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#587450"></span> Bloque C</span>`,
+        `<span class="legend-item"><span class="swatch" style="background:#6e4968"></span> Bloque D</span>`,
+      ].slice(0, k).join("");
+      $("quipu-legend").innerHTML = `${blockSwatches}
+        <span class="legend-item"><span class="swatch" style="background:#9e2a2b"></span> Corte entre grupos</span>
+        <span class="legend-item"><span class="swatch" style="background:#c48f2a"></span> Arco = par seguido</span>
+        <span class="legend-item"><span class="swatch" style="background:#fffdf9;border-style:dashed"></span> Vacío (no suma)</span>`;
+    }
+
+    function sortFilteredList(list) {
+      const k = state.sortKey;
+      const dir = state.sortDir;
+      return [...list].sort((a, b) => {
+        const wa = state.workerRes.get(a.ficha.codigo_kh);
+        const wb = state.workerRes.get(b.ficha.codigo_kh);
+        let va = 0, vb = 0;
+        if (k === "kh") return dir * a.ficha.codigo_kh.localeCompare(b.ficha.codigo_kh);
+        if (k === "alias") return dir * (a.ficha.alias || "").localeCompare(b.ficha.alias || "");
+        if (k === "n") { va = a.ficha.n; vb = b.ficha.n; }
+        else if (k === "grupos") { va = a.ficha.grupos.length; vb = b.ficha.grupos.length; }
+        else if (k === "desbalance") { va = a.eval.bloques.desbalance; vb = b.eval.bloques.desbalance; }
+        else if (k === "nPares") { va = a.eval.nPares; vb = b.eval.nPares; }
+        else if (k === "scoreColor") { va = a.eval.scoreColor; vb = b.eval.scoreColor; }
+        else if (k === "p") { va = wa ? wa.p : 1; vb = wb ? wb.p : 1; }
+        else if (k === "q") { va = wa && wa.q !== null ? wa.q : 1; vb = wb && wb.q !== null ? wb.q : 1; }
+        else { va = a.eval.puntaje; vb = b.eval.puntaje; }
+        return dir * ((va - vb) || 0);
+      });
+    }
+
+    function recomputeLive({ triggerWorker = true } = {}) {
+      syncLabels();
+      if (!state.allFichas.length) return;
+
+      const p1 = getPaso1Params();
+      const opts = getPaso3Opts();
+
+      const tabla = tablaSensibilidad(state.allFichas, { base: p1.base });
+      const evalRow = tabla.find(r => r.minCuerdas === p1.minCuerdas);
+      const evaluadas = evalRow
+        ? evalRow.fichasEvaluadas
+        : state.allFichas.filter(f => f.cuerdas.filter(c => c.valor !== null).length >= p1.minCuerdas).length;
+      const noEvaluables = Math.max(0, state.allFichas.length - evaluadas);
+
+      const passed = filtroNumerosRedondos(state.allFichas, p1).map(item => ({
+        ...item,
+        eval: evaluarFormaHuanuco(item.ficha, opts),
+      }));
+      passed.sort((a, b) => b.eval.puntaje - a.eval.puntaje || b.porcentaje - a.porcentaje);
+      state.filtered = passed;
+      state.refItem = {
+        ficha: HUANUCO_REF,
+        ...porcentajeRedondos(HUANUCO_REF, p1.base),
+        eval: evaluarFormaHuanuco(HUANUCO_REF, opts),
+      };
+
+      $("kpi-corpus").textContent = String(state.allFichas.length);
+      $("kpi-cuerdas").textContent = `${state.totalRows.toLocaleString("es-PE")} cuerdas`;
+      $("kpi-eval").textContent = String(evaluadas);
+      $("kpi-noeval").textContent = `${noEvaluables} no evaluables (< ${p1.minCuerdas} val.)`;
+      $("kpi-pass").textContent = String(passed.length);
+      $("kpi-pct").textContent = evaluadas ? `${((passed.length / evaluadas) * 100).toFixed(1)}% del subconjunto` : "0.0%";
+
+      if (passed.length) {
+        $("kpi-top").textContent = `${passed[0].eval.puntaje.toFixed(1)}`;
+        $("kpi-top-kh").textContent = `${passed[0].ficha.codigo_qu} / ${passed[0].ficha.codigo_kh}`;
+      } else {
+        $("kpi-top").textContent = "—";
+        $("kpi-top-kh").textContent = "sin candidatas";
+      }
+
+      renderSensibilidadD3("#sensibilidad-d3", tabla, p1.minCuerdas, p1.minPorcentaje);
+
+      const isRefSelected = state.selectedKh === HUANUCO_REF.codigo_kh;
+      if (!isRefSelected) {
+        if (!passed.length) {
+          state.selectedKh = HUANUCO_REF.codigo_kh;
+        } else if (!passed.some(x => x.ficha.codigo_kh === state.selectedKh)) {
+          state.selectedKh = passed[0].ficha.codigo_kh;
+        }
+      }
+
+      renderAllViews();
+
+      if (triggerWorker) {
+        clearTimeout(state.debounceTimer);
+        state.debounceTimer = setTimeout(() => runWorker(), 280);
+      }
+    }
+
+    function renderAllViews() {
+      renderPaso2();
+      renderPaso3Table();
+      renderPaso4Histogram();
+      renderScatterChart();
+      renderPaso5Finalists();
+    }
+
+    function fmtDesbal(d) {
+      return Number.isFinite(d) ? `${(d * 100).toFixed(1)}%` : "—";
+    }
+
+    function renderPaso2() {
+      const chipsEl = $("ficha-chips");
+      const stageEl = $("quipu-d3");
+
+      const refChip = state.refItem
+        ? `<button class="ficha-chip ref-chip ${state.selectedKh === HUANUCO_REF.codigo_kh ? "active" : ""}" data-kh="${HUANUCO_REF.codigo_kh}" title="Ficha de referencia moderna de Huánuco (1549)">
+            <span class="mono">Ref: QU1001</span>
+            <span style="opacity:0.85">${state.refItem.eval.puntaje.toFixed(0)}</span>
+          </button>`
+        : "";
+
+      const corpusChips = state.filtered.map(item => {
+        const f = item.ficha;
+        const active = f.codigo_kh === state.selectedKh ? "active" : "";
+        return `<button class="ficha-chip ${active}" data-kh="${f.codigo_kh}">
+          <span class="mono">${f.codigo_kh}</span>
+          <span style="opacity:0.75">${item.eval.puntaje.toFixed(0)}</span>
+        </button>`;
+      }).join("");
+
+      chipsEl.innerHTML = refChip + (corpusChips || `<span class="panel-sub">Ninguna ficha del corpus pasa el filtro actual.</span>`);
+
+      const current = state.selectedKh === HUANUCO_REF.codigo_kh
+        ? state.refItem
+        : (state.filtered.find(x => x.ficha.codigo_kh === state.selectedKh) || state.refItem);
+
+      if (!current) {
+        stageEl.innerHTML = "";
+        $("selected-meta").textContent = "Sin selección";
+        return;
+      }
+
+      const f = current.ficha;
+      const ev = current.eval;
+      const vacArr = ev.bloques.vacios || [ev.vaciosA, ev.vaciosB];
+      const vacTxt = ev.vaciosTotal > 0 ? ` · vacíos: ${vacArr.join("/")}` : " · sin vacíos";
+      $("selected-meta").textContent =
+        `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
+
+      state.quipuZoom = renderQuipuD3(stageEl, f, ev, {
+        compact: false,
+        tooltipEl,
+        onZoomChange: (k) => {
+          $("btn-zoom-reset").textContent = `${Math.round(k * 100)}%`;
+        },
+      });
+    }
+
+    function renderPaso3Table() {
+      const tb = $("ranking-tb");
+      if (!state.filtered.length) {
+        tb.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted)">Sin fichas en el filtro actual.</td></tr>`;
+        return;
+      }
+
+      const sorted = sortFilteredList(state.filtered);
+      tb.innerHTML = sorted.map(item => {
+        const f = item.ficha;
+        const ev = item.eval;
+        const w = state.workerRes.get(f.codigo_kh);
+        const sel = f.codigo_kh === state.selectedKh ? "selected" : "";
+        const pctBar = Math.min(100, Math.max(0, ev.puntaje));
+        const pTxt = w ? w.p.toFixed(4) : "…";
+        const qBadge = w && w.q !== null
+          ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">${w.q.toFixed(4)}</span>`
+          : `<span class="badge warn">—</span>`;
+        const vacArr = ev.bloques.vacios || [ev.vaciosA, ev.vaciosB];
+        const sumArr = ev.bloques.sumas || [ev.bloques.A, ev.bloques.B];
+        const vacMark = ev.vaciosTotal > 0
+          ? `<span class="mono" style="color:var(--accent)" title="Bloques incompletos (vacíos por bloque): ${vacArr.join(' / ')}">*</span>`
+          : "";
+
+        return `<tr class="${sel}" data-kh="${f.codigo_kh}">
+          <td class="mono"><strong>${f.codigo_qu}</strong> / ${f.codigo_kh}${vacMark}</td>
+          <td>${f.alias || "—"}</td>
+          <td>${f.n} <span style="color:var(--muted)">(${item.conValor})</span></td>
+          <td>${f.grupos.length}</td>
+          <td class="mono">${sumArr.map(s => s.toLocaleString("es-PE")).join(" / ")}</td>
+          <td>${fmtDesbal(ev.bloques.desbalance)}</td>
+          <td>${ev.nPares}</td>
+          <td>${Math.round(ev.scoreColor * 100)}%</td>
+          <td>
+            <div class="score-bar-wrap">
+              <div class="score-bar"><i style="width:${pctBar}%"></i></div>
+              <strong class="mono">${ev.puntaje.toFixed(1)}</strong>
+            </div>
+          </td>
+          <td class="mono">${pTxt}</td>
+          <td>${qBadge}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderPaso4Histogram() {
+      const histEl = $("hist-d3");
+      const statGrid = $("stat-grid");
+      const badgeWrap = $("sig-badge-wrap");
+      if (!state.selectedKh) {
+        histEl.innerHTML = "";
+        statGrid.innerHTML = "";
+        badgeWrap.innerHTML = "";
+        return;
+      }
+      const w = state.workerRes.get(state.selectedKh);
+      if (!w) {
+        histEl.innerHTML = "";
+        badgeWrap.innerHTML = `<span class="badge warn">calculando…</span>`;
+        statGrid.innerHTML = `<div class="stat-box" style="grid-column:span 2"><span>Ejecutando permutaciones para ${state.selectedKh}…</span></div>`;
+        return;
+      }
+
+      $("hist-sub").textContent = `${w.codigo_qu}${w.esReferencia ? "" : ` / ${w.codigo_kh}`} · ${w.nMezclas.toLocaleString("es-PE")} mezclas`;
+      if (w.esReferencia) {
+        badgeWrap.innerHTML = `<span class="badge accent">Referencia (1549)</span>`;
+      } else {
+        const sig = w.q !== null && w.q < 0.05;
+        badgeWrap.innerHTML = `<span class="badge ${sig ? "ok" : "accent"}">${sig ? "Sobrevive (q < 0.05)" : "No supera q < 0.05"}</span>`;
+      }
+
+      renderHistogramaD3(histEl, w);
+
+      const qStr = w.q !== null ? w.q.toFixed(4) : "Ref.";
+      const vacArr = w.bloques.vacios || [w.vaciosA, w.vaciosB];
+      const vacStr = w.vaciosTotal > 0 ? `${vacArr.join("/")} (incompleto)` : `${vacArr.join("/")} (completo)`;
+      statGrid.innerHTML = `
+        <div class="stat-box"><span>Puntaje real</span><strong class="mono">${w.puntaje.toFixed(1)} / 100</strong></div>
+        <div class="stat-box"><span>p global / q (BH)</span><strong class="mono">${w.p.toFixed(4)} / ${qStr}</strong></div>
+        <div class="stat-box"><span>Color · p(color)</span><strong class="mono">${Math.round(w.scoreColor * 100)}% · ${w.pColor.toFixed(4)}</strong></div>
+        <div class="stat-box"><span>Vacíos por bloque</span><strong class="mono">${vacStr}</strong></div>
+      `;
+    }
+
+    function renderScatterChart() {
+      renderScatterD3("#scatter-d3", state.filtered, state.workerRes, state.selectedKh, {
+        tooltipEl,
+        onSelect: (kh) => {
+          state.selectedKh = kh;
+          renderAllViews();
+        },
+      });
+    }
+
+    function describeDiff5vs6(a, b) {
+      const diffs = [
+        { name: "balance de bloques A/B", delta: (a.eval.scoreBloques - b.eval.scoreBloques) * Number($("p3-wb").value) },
+        { name: "pares iguales seguidos", delta: (a.eval.scorePares - b.eval.scorePares) * Number($("p3-wp").value) },
+        { name: "patrón de color por grupo", delta: (a.eval.scoreColor - b.eval.scoreColor) * Number($("p3-wcol").value) },
+        { name: "similitud de las 2 cuerdas finales", delta: (a.eval.scoreCola - b.eval.scoreCola) * Number($("p3-wc").value) },
+      ].sort((x, y) => y.delta - x.delta);
+      const top = diffs[0];
+      const gap = (a.eval.puntaje - b.eval.puntaje).toFixed(1);
+      if (Number(gap) < 0.05) {
+        return `Empate técnico entre #5 (${a.ficha.codigo_kh}) y #6 (${b.ficha.codigo_kh}); desempata el mayor porcentaje de números redondos (${Math.round(a.porcentaje * 100)}% vs ${Math.round(b.porcentaje * 100)}%).`;
+      }
+      return `#5 (${a.ficha.codigo_kh}) supera a #6 (${b.ficha.codigo_kh}) por +${gap} pts principalmente gracias a su mejor ${top.name}.`;
+    }
+
+    function renderPaso5Finalists() {
+      const grid = $("finalists-grid");
+      const cmp = $("compare-5-6");
+      if (!state.filtered.length) {
+        grid.innerHTML = "";
+        cmp.hidden = true;
+        return;
+      }
+      const top5 = state.filtered.slice(0, 5);
+      grid.innerHTML = top5.map((item, idx) => {
+        const f = item.ficha;
+        const ev = item.eval;
+        const w = state.workerRes.get(f.codigo_kh);
+        const colaTxt = ev.colaVals.length === 2 ? `${ev.colaVals[0]} y ${ev.colaVals[1]}` : "sin par final";
+        const badge = w && w.q !== null
+          ? `<span class="badge ${w.q < 0.05 ? "ok" : "warn"}">p=${w.p.toFixed(4)} · q=${w.q.toFixed(4)}</span>`
+          : `<span class="badge warn">calculando…</span>`;
+
+        return `
+          <article class="finalist-card">
+            <div class="finalist-top">
+              <div>
+                <div class="rank-num">#${idx + 1} · ${f.codigo_kh}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--muted)">${f.codigo_qu}${f.alias ? ` · ${f.alias}` : ""}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="mono" style="font-weight:700;font-size:15px">${ev.puntaje.toFixed(1)} pts</div>
+                ${badge}
+              </div>
+            </div>
+            <div class="stage compact-quipu" id="mini-quipu-${f.codigo_kh}"></div>
+            <ul class="trait-list">
+              <li><span>Números redondos</span><strong>${item.redondos}/${item.conValor} (${Math.round(item.porcentaje * 100)}%)</strong></li>
+              <li><span>Bloques (${f.grupos.length} grp)</span><strong>${(ev.bloques.sumas || [ev.bloques.A, ev.bloques.B]).map(s => s.toLocaleString("es-PE")).join(" / ")} (${fmtDesbal(ev.bloques.desbalance)})</strong></li>
+              <li><span>Pares · Color</span><strong>${ev.nPares} pares · ${Math.round(ev.scoreColor * 100)}% color</strong></li>
+              <li><span>Cola · Vacíos</span><strong>${colaTxt} · ${(ev.bloques.vacios || [ev.vaciosA, ev.vaciosB]).join("/")}</strong></li>
+            </ul>
+            <button class="btn no-print" data-inspect="${f.codigo_kh}">Inspeccionar en Panel</button>
+          </article>
+        `;
+      }).join("");
+
+      top5.forEach(item => {
+        renderQuipuD3($(`mini-quipu-${item.ficha.codigo_kh}`), item.ficha, item.eval, { compact: true });
+      });
+
+      if (state.filtered.length >= 6) {
+        const i5 = state.filtered[4];
+        const i6 = state.filtered[5];
+        const w5 = state.workerRes.get(i5.ficha.codigo_kh);
+        const w6 = state.workerRes.get(i6.ficha.codigo_kh);
+        cmp.hidden = false;
+        cmp.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem">
+            <strong>Comparativa #5 vs #6 (frontera de selección)</strong>
+            <span style="color:var(--muted)">${describeDiff5vs6(i5, i6)}</span>
+          </div>
+          <div class="compare-grid mono">
+            <div class="compare-head">Criterio</div>
+            <div class="compare-head">#5 · ${i5.ficha.codigo_qu} / ${i5.ficha.codigo_kh}</div>
+            <div class="compare-head">#6 · ${i6.ficha.codigo_qu} / ${i6.ficha.codigo_kh}</div>
+            <div>Puntaje total</div><div><strong>${i5.eval.puntaje.toFixed(1)} pts</strong></div><div>${i6.eval.puntaje.toFixed(1)} pts</div>
+            <div>Desbalance bloques</div><div>${fmtDesbal(i5.eval.bloques.desbalance)} (${(i5.eval.bloques.sumas || [i5.eval.bloques.A, i5.eval.bloques.B]).join("/")})</div><div>${fmtDesbal(i6.eval.bloques.desbalance)} (${(i6.eval.bloques.sumas || [i6.eval.bloques.A, i6.eval.bloques.B]).join("/")})</div>
+            <div>Pares · Color · Vacíos</div><div>${i5.eval.nPares} · ${Math.round(i5.eval.scoreColor * 100)}% · ${(i5.eval.bloques.vacios || [i5.eval.vaciosA, i5.eval.vaciosB]).join("/")}</div><div>${i6.eval.nPares} · ${Math.round(i6.eval.scoreColor * 100)}% · ${(i6.eval.bloques.vacios || [i6.eval.vaciosA, i6.eval.vaciosB]).join("/")}</div>
+            <div>p / q (BH)</div><div>${w5 ? `${w5.p.toFixed(4)} / ${w5.q.toFixed(4)}` : "…"}</div><div>${w6 ? `${w6.p.toFixed(4)} / ${w6.q.toFixed(4)}` : "…"}</div>
+          </div>
+        `;
+      } else {
+        cmp.hidden = true;
+      }
+    }
+
+    function runWorker() {
+      if (!state.filtered.length && !state.refItem) return;
+      if (state.worker) state.worker.terminate();
+
+      state.runId += 1;
+      const myRun = state.runId;
+      const nMezclas = Number($("p4-mezclas").value);
+      const opts = getPaso3Opts();
+      const payload = [...state.filtered.map(item => item.ficha), HUANUCO_REF];
+
+      $("worker-bar").style.width = "0%";
+      $("worker-badge").textContent = `Calculando ${nMezclas.toLocaleString("es-PE")} mezclas (0/${payload.length})…`;
+
+      const worker = new Worker(new URL("../lib/worker.js", import.meta.url), { type: "module" });
+      state.worker = worker;
+
+      worker.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg || msg.runId !== myRun) return;
+        if (msg.type === "progress") {
+          $("worker-bar").style.width = `${Math.round((msg.done / msg.total) * 100)}%`;
+          $("worker-badge").textContent = `Mezclando ${msg.done}/${msg.total}…`;
+        } else if (msg.type === "done") {
+          state.workerRes.clear();
+          msg.resultados.forEach(r => state.workerRes.set(r.codigo_kh, r));
+          const sig = msg.resultados.filter(r => !r.esReferencia && r.q !== null && r.q < 0.05).length;
+          $("kpi-sig").textContent = String(sig);
+          $("worker-bar").style.width = "100%";
+          $("worker-badge").textContent = `${nMezclas.toLocaleString("es-PE")} mezclas · listo`;
+          renderPaso3Table();
+          renderPaso4Histogram();
+          renderScatterChart();
+          renderPaso5Finalists();
+        }
+      };
+
+      worker.postMessage({
+        type: "run",
+        fichas: payload,
+        opts,
+        nMezclas,
+        runId: myRun,
+      });
+    }
+
+    function loadCsvText(text, sourceLabel) {
+      const rows = parseCSV(text);
+      const fichas = buildFichas(rows);
+      if (!fichas.length) {
+        $("status-dot").className = "dot err";
+        $("status-text").textContent = "CSV inválido o vacío";
+        return;
+      }
+      state.allFichas = fichas;
+      state.totalRows = rows.length;
+      state.workerRes.clear();
+      $("missing-csv").hidden = true;
+      $("status-dot").className = "dot ready";
+      $("status-text").textContent = `${sourceLabel} · ${rows.length.toLocaleString("es-PE")} cuerdas · ${fichas.length} fichas`;
+      $("csv-source-detail").textContent = `${sourceLabel} (${rows.length.toLocaleString("es-PE")} filas)`;
+      recomputeLive({ triggerWorker: true });
+    }
+
+    async function loadLocalCsv() {
+      try {
+        const res = await fetch("/__local_data/quipus_hackathon.csv", { cache: "no-store" });
+        if (!res.ok) throw new Error("not found");
+        const src = res.headers.get("X-CSV-Source") || "data/quipus_hackathon.csv";
+        const text = await res.text();
+        loadCsvText(text, src);
+      } catch {
+        $("status-dot").className = "dot err";
+        $("status-text").textContent = "Sin CSV cargado";
+        $("csv-source-detail").textContent = "No encontrado en dev; carga tu CSV manualmente.";
+        $("missing-csv").hidden = false;
+      }
+    }
+
+    // Controles de barra lateral en vivo
+    ["p1-min", "p1-pct", "p1-base", "p3-k", "p3-wb", "p3-tolb", "p3-wp", "p3-wcol", "p3-wc", "p3-tolc", "p3-ignorar-vacios", "p3-cola-bloques"]
+      .forEach(id => $(id).addEventListener("input", () => recomputeLive({ triggerWorker: true })));
+
+    $("btn-run-worker").addEventListener("click", () => runWorker());
+    $("p4-mezclas").addEventListener("change", () => runWorker());
+    $("btn-zoom-in").addEventListener("click", () => state.quipuZoom?.zoomIn());
+    $("btn-zoom-out").addEventListener("click", () => state.quipuZoom?.zoomOut());
+    $("btn-zoom-reset").addEventListener("click", () => state.quipuZoom?.reset());
+    $("btn-reload-local").addEventListener("click", () => loadLocalCsv());
+    $("btn-print").addEventListener("click", () => {
+      switchView("finalistas");
+      setTimeout(() => window.print(), 100);
+    });
+
+    $("btn-reset").addEventListener("click", () => {
+      $("p1-min").value = "10";
+      $("p1-pct").value = "80";
+      $("p1-base").value = "10";
+      $("p3-k").value = "2";
+      $("p3-wb").value = "40";
+      $("p3-tolb").value = "10";
+      $("p3-wp").value = "25";
+      $("p3-wcol").value = "20";
+      $("p3-wc").value = "15";
+      $("p3-tolc").value = "10";
+      $("p3-ignorar-vacios").checked = true;
+      $("p3-cola-bloques").checked = false;
+      $("p4-mezclas").value = "2000";
+      recomputeLive({ triggerWorker: true });
+    });
+
+    // Selección de ficha (chips y tabla)
+    $("ficha-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kh]");
+      if (!btn) return;
+      state.selectedKh = btn.dataset.kh;
+      renderAllViews();
+    });
+
+    $("ranking-tb").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-kh]");
+      if (!tr) return;
+      state.selectedKh = tr.dataset.kh;
+      renderAllViews();
+    });
+
+    // Ordenamiento por columna en la tabla
+    document.querySelectorAll("th[data-sort]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (state.sortKey === key) state.sortDir *= -1;
+        else { state.sortKey = key; state.sortDir = key === "p" || key === "q" || key === "desbalance" ? 1 : -1; }
+        renderPaso3Table();
+      });
+    });
+
+    // Tabs de vista (Dashboard vs Top 5)
+    function switchView(view) {
+      state.activeView = view;
+      document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+      $("view-dashboard").style.display = view === "dashboard" ? "grid" : "none";
+      $("view-finalistas").hidden = view !== "finalistas";
+    }
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    // Mini tabs Dispersión vs Sensibilidad
+    document.querySelectorAll("[data-chart]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const c = btn.dataset.chart;
+        state.activeRightChart = c;
+        document.querySelectorAll("[data-chart]").forEach(b => b.classList.toggle("active", b.dataset.chart === c));
+        $("scatter-d3").hidden = c !== "scatter";
+        $("sensibilidad-d3").hidden = c !== "sens";
+      });
+    });
+
+    $("finalists-grid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-inspect]");
+      if (!btn) return;
+      state.selectedKh = btn.dataset.inspect;
+      switchView("dashboard");
+      renderAllViews();
+    });
+
+    $("csv-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      loadCsvText(await file.text(), file.name);
+    });
+
+    const dz = $("drop-zone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); });
+    dz.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadCsvText(await file.text(), file.name);
+    });
+
+    // Tooltips para iconos ?
+    function positionHelpTip(x, y) {
+      const tx = Math.min(window.innerWidth - 270, Math.max(10, x + 12));
+      const ty = Math.min(window.innerHeight - 110, Math.max(10, y + 12));
+      tooltipEl.style.left = `${tx}px`;
+      tooltipEl.style.top = `${ty}px`;
+    }
+    document.addEventListener("mouseover", (e) => {
+      const tip = e.target.closest?.("[data-tip]");
+      if (!tip) return;
+      tooltipEl.textContent = tip.dataset.tip;
+      tooltipEl.style.opacity = "1";
+      positionHelpTip(e.clientX, e.clientY);
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (e.target.closest?.("[data-tip]")) positionHelpTip(e.clientX, e.clientY);
+    });
+    document.addEventListener("mouseout", (e) => {
+      if (e.target.closest?.("[data-tip]")) tooltipEl.style.opacity = "0";
+    });
+    document.addEventListener("focusin", (e) => {
+      const tip = e.target.closest?.("[data-tip]");
+      if (!tip) return;
+      const r = tip.getBoundingClientRect();
+      tooltipEl.textContent = tip.dataset.tip;
+      tooltipEl.style.opacity = "1";
+      positionHelpTip(r.right, r.bottom);
+    });
+    document.addEventListener("focusout", (e) => {
+      if (e.target.closest?.("[data-tip]")) tooltipEl.style.opacity = "0";
+    });
+
+    loadLocalCsv();
+  </script>
+</Base>

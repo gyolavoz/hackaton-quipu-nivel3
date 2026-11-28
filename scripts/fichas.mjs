@@ -19,7 +19,7 @@ const huanuco = parseCSV(readFileSync(huPath, "utf8"))
   .map(r => ({ posicion: Number(r.cuerda), grupo: grupoHuanuco(Number(r.cuerda)), color: r.color_ascher, valor: Number(r.valor) }));
 
 const notas = JSON.parse(readFileSync("notas/revision-paso2.json", "utf8"));
-const limpiar = c => ({ posicion: c.posicion, grupo: c.grupo, color: c.color, valor: c.valor });
+const limpiar = c => ({ posicion: c.posicion, grupo: c.grupo_ordinal ?? c.grupo, color: c.color, valor: c.valor });
 
 const salida = {
   generado: new Date().toISOString(),

@@ -24,31 +24,86 @@ export function parseCSV(text) {
   }
   if (field !== "" || row.length) { row.push(field); rows.push(row); }
   const [header, ...data] = rows.filter(r => r.length > 1);
+  if (!header) return [];
   return data.map(r => Object.fromEntries(header.map((h, j) => [h, r[j] ?? ""])));
+}
+
+function toNumOrNull(val) {
+  if (val === undefined || val === null || val === "") return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
 }
 
 // ---------- Fichas: una secuencia por codigo_kh (no se mezclan KH distintos) ----------
 export function buildFichas(rows) {
   const byKh = new Map();
   for (const r of rows) {
-    const key = `${r.codigo_qu}|${r.codigo_kh}`;
-    if (!byKh.has(key)) byKh.set(key, []);
-    byKh.get(key).push({
-      uid: r.cuerda_uid,
-      posicion: r.posicion === "" ? null : Number(r.posicion),
-      color: r.color || null,
-      valor: r.valor === "" ? null : Number(r.valor), // vacío = no disponible
-      estado_valor: r.estado_valor,
-      grupo: r.grupo_ordinal === "" ? null : Number(r.grupo_ordinal), // grupo físico registrado (OKR)
+    const codigo_qu = r.codigo_qu ?? r.quipu_id ?? "";
+    const codigo_kh = r.codigo_kh ?? r.okr_id ?? "";
+    const uid = r.cuerda_uid ?? r.cord_id ?? "";
+    const rawPos = r.posicion ?? r.recorded_order ?? "";
+    const rawVal = r.valor ?? r.total_value ?? "";
+    const rawColor = r.color ?? r.color_pattern ?? "";
+    const rawGrupo = r.grupo_uid ?? r.okr_group_id ?? "";
+
+    const key = `${codigo_qu}|${codigo_kh}`;
+    if (!byKh.has(key)) byKh.set(key, { alias: r.alias || "", cuerdas: [] });
+    const entry = byKh.get(key);
+    if (!entry.alias && r.alias) entry.alias = r.alias;
+
+    entry.cuerdas.push({
+      uid,
+      posicion: toNumOrNull(rawPos),
+      color: rawColor || null,
+      valor: toNumOrNull(rawVal), // vacío = no disponible
+      estado_valor: r.estado_valor ?? "",
+      grupo: rawGrupo || "G0",
+      grupo_ordinal: toNumOrNull(r.grupo_ordinal),
+      posicion_cm: toNumOrNull(r.posicion_cm),
+      n_nudos: toNumOrNull(r.n_nudos),
     });
   }
+
   const fichas = [];
-  for (const [key, cuerdas] of byKh) {
+  for (const [key, entry] of byKh) {
+    const { cuerdas, alias } = entry;
     // Orden recomendado por el LEEME: posicion y luego cuerda_uid
     cuerdas.sort((a, b) => (a.posicion ?? 1e9) - (b.posicion ?? 1e9) || a.uid.localeCompare(b.uid));
     const [codigo_qu, codigo_kh] = key.split("|");
     const conValor = cuerdas.filter(c => c.valor !== null).length;
-    fichas.push({ codigo_qu, codigo_kh, cuerdas, n: cuerdas.length, completitud: conValor / cuerdas.length });
+
+    const grupos = [];
+    for (let i = 0; i < cuerdas.length; i++) {
+      const c = cuerdas[i];
+      const gid = c.grupo || "G0";
+      const last = grupos[grupos.length - 1];
+      if (!last || last.id !== gid) {
+        grupos.push({
+          id: gid,
+          index: grupos.length,
+          inicio: i,
+          fin: i,
+          cuerdas: [c],
+          suma: c.valor ?? 0,
+          conValor: c.valor !== null ? 1 : 0,
+        });
+      } else {
+        last.fin = i;
+        last.cuerdas.push(c);
+        last.suma += c.valor ?? 0;
+        if (c.valor !== null) last.conValor += 1;
+      }
+    }
+
+    fichas.push({
+      codigo_qu,
+      codigo_kh,
+      alias,
+      cuerdas,
+      grupos,
+      n: cuerdas.length,
+      completitud: cuerdas.length ? conValor / cuerdas.length : 0,
+    });
   }
   return fichas;
 }
@@ -77,6 +132,375 @@ export function scoreDosBloques(valores, { cola = 0, minBloque = 3 } = {}) {
   return best;
 }
 
+function splitValoresPorGrupos(valores, groupSizes, { k = 2, cola = 0, minBloque = 1 } = {}) {
+  const n = valores.length;
+  const effCola = k === 2 ? cola : 0;
+  const bodyLen = Math.max(0, n - effCola);
+  const tailA = effCola === 2 && n >= 2 ? (valores[n - 2] ?? 0) : 0;
+  const tailB = effCola === 2 && n >= 2 ? (valores[n - 1] ?? 0) : 0;
+  const tailVacA = effCola === 2 && n >= 2 && valores[n - 2] === null ? 1 : 0;
+  const tailVacB = effCola === 2 && n >= 2 && valores[n - 1] === null ? 1 : 0;
+
+  // Construye sumas, vacíos y posiciones de fin de cada grupo dentro del cuerpo
+  const bodyGroupSums = [];
+  const bodyGroupNulls = [];
+  const bodyGroupEnds = [];
+  let cursor = 0;
+  for (const sz of groupSizes) {
+    if (cursor >= bodyLen) break;
+    const end = Math.min(bodyLen, cursor + sz);
+    let sum = 0;
+    let nulls = 0;
+    for (let idx = cursor; idx < end; idx++) {
+      if (valores[idx] === null) nulls++;
+      else sum += valores[idx];
+    }
+    bodyGroupSums.push(sum);
+    bodyGroupNulls.push(nulls);
+    bodyGroupEnds.push(end);
+    cursor = end;
+  }
+
+  if (k === 2) {
+    if (bodyGroupSums.length >= 2 * minBloque && bodyGroupSums.length >= 2) {
+      const pref = [0];
+      const prefNulls = [0];
+      for (let j = 0; j < bodyGroupSums.length; j++) {
+        pref.push(pref[pref.length - 1] + bodyGroupSums[j]);
+        prefNulls.push(prefNulls[prefNulls.length - 1] + bodyGroupNulls[j]);
+      }
+      const total = pref[pref.length - 1];
+      const totalNulls = prefNulls[prefNulls.length - 1];
+      let best = {
+        desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+        A: 0, B: 0, sumas: [0, 0], vaciosA: 0, vaciosB: 0, vacios: [0, 0], k: 2, porGrupos: true,
+      };
+      for (let i = minBloque; i <= bodyGroupSums.length - minBloque; i++) {
+        const A = pref[i] + tailA, B = total - pref[i] + tailB;
+        if (A + B === 0) continue;
+        const d = Math.abs(A - B) / (A + B);
+        if (d < best.desbalance) {
+          const cutCord = bodyGroupEnds[i - 1];
+          const vA = prefNulls[i] + tailVacA;
+          const vB = (totalNulls - prefNulls[i]) + tailVacB;
+          best = {
+            desbalance: d,
+            corteGrupo: i,
+            corteCuerda: cutCord,
+            cortesCuerda: [cutCord],
+            A, B,
+            sumas: [A, B],
+            vaciosA: vA,
+            vaciosB: vB,
+            vacios: [vA, vB],
+            k: 2,
+            porGrupos: true,
+          };
+        }
+      }
+      return best;
+    }
+
+    const res = scoreDosBloques(valores, { cola: effCola, minBloque: 3 });
+    let vaciosA = tailVacA;
+    let vaciosB = tailVacB;
+    if (res.corte > 0) {
+      for (let idx = 0; idx < res.corte; idx++) if (valores[idx] === null) vaciosA++;
+      for (let idx = res.corte; idx < bodyLen; idx++) if (valores[idx] === null) vaciosB++;
+    }
+    return {
+      ...res,
+      corteGrupo: -1,
+      corteCuerda: res.corte,
+      cortesCuerda: res.corte > 0 ? [res.corte] : [],
+      sumas: [res.A, res.B],
+      vaciosA,
+      vaciosB,
+      vacios: [vaciosA, vaciosB],
+      k: 2,
+      porGrupos: false,
+    };
+  }
+
+  // Partición óptima en K >= 3 bloques contiguos mediante Programación Dinámica
+  const porGrupos = bodyGroupSums.length >= k;
+  const unitSums = porGrupos ? bodyGroupSums : valores.map(v => v ?? 0);
+  const unitNulls = porGrupos ? bodyGroupNulls : valores.map(v => (v === null ? 1 : 0));
+  const unitEnds = porGrupos ? bodyGroupEnds : valores.map((_, idx) => idx + 1);
+  const M = unitSums.length;
+
+  if (M < k || (!porGrupos && M < k * 2)) {
+    return {
+      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+      A: 0, B: 0, sumas: new Array(k).fill(0), vaciosA: 0, vaciosB: 0, vacios: new Array(k).fill(0), k, porGrupos,
+    };
+  }
+
+  const pref = [0];
+  const prefNulls = [0];
+  for (let j = 0; j < M; j++) {
+    pref.push(pref[pref.length - 1] + unitSums[j]);
+    prefNulls.push(prefNulls[prefNulls.length - 1] + unitNulls[j]);
+  }
+  const total = pref[M];
+  if (total === 0) {
+    return {
+      desbalance: Infinity, corteGrupo: -1, corteCuerda: -1, cortesCuerda: [],
+      A: 0, B: 0, sumas: new Array(k).fill(0), vaciosA: 0, vaciosB: 0, vacios: new Array(k).fill(0), k, porGrupos,
+    };
+  }
+
+  const target = total / k;
+  const dp = Array.from({ length: k + 1 }, () => new Array(M + 1).fill(Infinity));
+  const prev = Array.from({ length: k + 1 }, () => new Array(M + 1).fill(-1));
+
+  for (let i = 1; i <= M - (k - 1); i++) {
+    dp[1][i] = Math.abs(pref[i] - target);
+    prev[1][i] = 0;
+  }
+
+  for (let b = 2; b <= k; b++) {
+    const startI = b === k ? M : b;
+    const endI = M - (k - b);
+    for (let i = startI; i <= endI; i++) {
+      for (let p = b - 1; p < i; p++) {
+        const cost = dp[b - 1][p] + Math.abs((pref[i] - pref[p]) - target);
+        if (cost < dp[b][i]) {
+          dp[b][i] = cost;
+          prev[b][i] = p;
+        }
+      }
+    }
+  }
+
+  const unitCuts = [];
+  let curr = M;
+  for (let b = k; b >= 2; b--) {
+    const p = prev[b][curr];
+    unitCuts.unshift(p);
+    curr = p;
+  }
+
+  const bounds = [0, ...unitCuts, M];
+  const sumas = [];
+  const vacios = [];
+  for (let b = 0; b < k; b++) {
+    sumas.push(pref[bounds[b + 1]] - pref[bounds[b]]);
+    vacios.push(prefNulls[bounds[b + 1]] - prefNulls[bounds[b]]);
+  }
+  const cortesCuerda = unitCuts.map(u => unitEnds[u - 1]);
+
+  return {
+    desbalance: dp[k][M] / total,
+    corteGrupo: porGrupos ? unitCuts[0] : -1,
+    corteCuerda: cortesCuerda[0] ?? -1,
+    cortesCuerda,
+    A: sumas[0] ?? 0,
+    B: sumas[1] ?? 0,
+    sumas,
+    vaciosA: vacios[0] ?? 0,
+    vaciosB: vacios.slice(1).reduce((a, b) => a + b, 0),
+    vacios,
+    k,
+    porGrupos,
+  };
+}
+
+export function scoreDosBloquesPorGrupos(fichaOrGrupos, { k = 2, cola = 0, minBloque = 1 } = {}) {
+  const grupos = Array.isArray(fichaOrGrupos) ? fichaOrGrupos : (fichaOrGrupos.grupos ?? []);
+  const valores = Array.isArray(fichaOrGrupos)
+    ? grupos.flatMap(g => g.cuerdas.map(c => c.valor))
+    : fichaOrGrupos.cuerdas.map(c => c.valor);
+  const groupSizes = grupos.map(g => g.cuerdas.length);
+  return splitValoresPorGrupos(valores, groupSizes, { k, cola, minBloque });
+}
+
+// ---------- Patrón de color intra-grupo (códigos Ascher) ----------
+function primaryColorToken(code) {
+  if (!code) return null;
+  const m = String(code).toUpperCase().match(/[A-Z]{1,2}/);
+  return m ? m[0] : null;
+}
+
+function evaluarColorPorGrupos(colores, groupSizes) {
+  const tokens = colores.map(primaryColorToken);
+  const conColor = tokens.filter(Boolean).length;
+  if (conColor < 2) return { scoreColor: 0, conColor };
+
+  let cursor = 0;
+  let weightedSum = 0;
+  let totalColoredInGroups = 0;
+
+  for (const sz of groupSizes) {
+    const slice = tokens.slice(cursor, cursor + sz).filter(Boolean);
+    cursor += sz;
+    if (slice.length >= 2) {
+      const counts = new Map();
+      let maxFreq = 0;
+      for (const tok of slice) {
+        const next = (counts.get(tok) || 0) + 1;
+        counts.set(tok, next);
+        if (next > maxFreq) maxFreq = next;
+      }
+      weightedSum += maxFreq;
+      totalColoredInGroups += slice.length;
+    }
+  }
+
+  if (totalColoredInGroups > 0 && groupSizes.length >= 2) {
+    return { scoreColor: weightedSum / totalColoredInGroups, conColor };
+  }
+
+  let adjTotal = 0;
+  let adjSame = 0;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (tokens[i] && tokens[i + 1]) {
+      adjTotal++;
+      if (tokens[i] === tokens[i + 1]) adjSame++;
+    }
+  }
+  return { scoreColor: adjTotal ? adjSame / adjTotal : 0, conColor };
+}
+
+// ---------- Regla compuesta estilo Huánuco (Paso 3 y Paso 4) ----------
+export const DEFAULT_HUANUCO_OPTS = {
+  nBloques: 2,
+  tolBloques: 0.10,
+  tolCola: 0.10,
+  ignorarVaciosCola: true,
+  wBloques: 40,
+  wPares: 25,
+  wColor: 20,
+  wCola: 15,
+  usarColaEnBloques: false,
+};
+
+export function evaluarValoresEnEstructura(items, groupSizes, opts = {}) {
+  const cfg = { ...DEFAULT_HUANUCO_OPTS, ...opts };
+  const isObj = items.length > 0 && typeof items[0] === "object" && items[0] !== null;
+  const valores = isObj ? items.map(x => x.valor) : items;
+  const colores = isObj ? items.map(x => x.color ?? null) : [];
+
+  const cola = cfg.nBloques === 2 && cfg.usarColaEnBloques ? 2 : 0;
+  const bloques = splitValoresPorGrupos(valores, groupSizes, { k: cfg.nBloques, cola, minBloque: 1 });
+  const scoreBloques = Number.isFinite(bloques.desbalance)
+    ? Math.max(0, 1 - bloques.desbalance / Math.max(0.01, cfg.tolBloques))
+    : 0;
+
+  const paresIndices = [];
+  let conValor = 0;
+  let vaciosTotal = 0;
+  for (let i = 0; i < valores.length; i++) {
+    if (valores[i] !== null) conValor++;
+    else vaciosTotal++;
+    if (i < valores.length - 1 && valores[i] !== null && valores[i] > 0 && valores[i] === valores[i + 1]) {
+      paresIndices.push(i);
+    }
+  }
+  const nPares = paresIndices.length;
+  const metaPares = Math.max(2, Math.floor(conValor * 0.25));
+  const scorePares = Math.min(1, nPares / metaPares);
+
+  const { scoreColor, conColor } = colores.length
+    ? evaluarColorPorGrupos(colores, groupSizes)
+    : { scoreColor: 0, conColor: 0 };
+
+  let colaVals = [];
+  if (cfg.ignorarVaciosCola) {
+    const nonNulls = valores.filter(v => v !== null);
+    if (nonNulls.length >= 2) colaVals = nonNulls.slice(-2);
+  } else if (valores.length >= 2 && valores[valores.length - 2] !== null && valores[valores.length - 1] !== null) {
+    colaVals = [valores[valores.length - 2], valores[valores.length - 1]];
+  }
+
+  let desbalanceCola = Infinity;
+  let scoreCola = 0;
+  if (colaVals.length === 2 && colaVals[0] + colaVals[1] > 0) {
+    desbalanceCola = Math.abs(colaVals[0] - colaVals[1]) / (colaVals[0] + colaVals[1]);
+    scoreCola = desbalanceCola === 0
+      ? 1
+      : Math.max(0, 1 - desbalanceCola / Math.max(0.01, cfg.tolCola));
+  }
+
+  const wColorActive = colores.length ? cfg.wColor : 0;
+  const wSum = cfg.wBloques + cfg.wPares + wColorActive + cfg.wCola;
+  const puntaje = wSum > 0
+    ? ((cfg.wBloques * scoreBloques + cfg.wPares * scorePares + wColorActive * scoreColor + cfg.wCola * scoreCola) / wSum) * 100
+    : 0;
+
+  return {
+    puntaje,
+    bloques,
+    scoreBloques,
+    nPares,
+    paresIndices,
+    scorePares,
+    scoreColor,
+    conColor,
+    colaVals,
+    desbalanceCola,
+    scoreCola,
+    vaciosA: bloques.vaciosA ?? 0,
+    vaciosB: bloques.vaciosB ?? 0,
+    vaciosTotal,
+  };
+}
+
+export function evaluarFormaHuanuco(ficha, opts = {}) {
+  const items = ficha.cuerdas.map(c => ({ valor: c.valor, color: c.color }));
+  const groupSizes = (ficha.grupos && ficha.grupos.length)
+    ? ficha.grupos.map(g => g.cuerdas.length)
+    : [items.length];
+  return evaluarValoresEnEstructura(items, groupSizes, opts);
+}
+
+// ---------- Ficha de referencia oficial: Modelo de Huánuco (QU1001, 26 cuerdas nivel 1) ----------
+const HUANUCO_RAW = [
+  [1, 400, "W", "G1"], [2, 400, "W:KB", "G1"],
+  [3, 150, "KB", "G2"], [4, 150, "KB", "G2"], [5, 200, "W", "G2"], [6, 200, "W", "G2"],
+  [7, 120, "AB", "G3"], [8, 60, "AB", "G3"], [9, 120, "AB", "G3"], [10, 60, "AB", "G3"], [11, 400, "W", "G3"], [12, 40, "W", "G3"],
+  [13, 240, "AB", "G4"], [14, 40, "W", "G4"], [15, 40, "W", "G4"], [16, 40, "W", "G4"], [17, 60, "W", "G4"], [18, 40, "AB", "G4"], [19, 40, "W", "G4"], [20, 40, "W", "G4"], [21, 40, "W", "G4"],
+  [22, 68, "BL", "G5"], [23, 40, "GG", "G5"], [24, 40, "GG", "G5"],
+  [25, 500, "W", "G6"],
+  [26, 500, "W:KB", "G7"],
+];
+
+export const HUANUCO_REF = (() => {
+  const cuerdas = HUANUCO_RAW.map(([posicion, valor, color, grupo]) => ({
+    uid: `huanuco:cord:${posicion}`,
+    posicion,
+    color,
+    valor,
+    estado_valor: "available",
+    grupo,
+    grupo_ordinal: Number(grupo.slice(1)),
+    posicion_cm: null,
+    n_nudos: null,
+  }));
+  const grupos = [];
+  cuerdas.forEach((c, i) => {
+    const last = grupos[grupos.length - 1];
+    if (!last || last.id !== c.grupo) {
+      grupos.push({ id: c.grupo, index: grupos.length, inicio: i, fin: i, cuerdas: [c], suma: c.valor, conValor: 1 });
+    } else {
+      last.fin = i;
+      last.cuerdas.push(c);
+      last.suma += c.valor;
+      last.conValor += 1;
+    }
+  });
+  return {
+    codigo_qu: "QU1001",
+    codigo_kh: "QU1001-REF",
+    alias: "Huánuco (modelo 1549)",
+    esReferencia: true,
+    cuerdas,
+    grupos,
+    n: cuerdas.length,
+    completitud: 1,
+  };
+})();
+
 // ---------- Prueba de mezclas (Nivel 3) ----------
 // Mezcla las cuerdas DENTRO de la ficha y aplica la misma regla.
 // p = (1 + #mezclas con desbalance <= real) / (1 + nMezclas)
@@ -88,11 +512,13 @@ export function mulberry32(seed) { // PRNG con semilla: resultados reproducibles
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
 function shuffle(arr, rand) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+
 export function pruebaMezclas(valores, opts = {}, { nMezclas = 1000, seed = 42 } = {}) {
   const real = scoreDosBloques(valores, opts);
   const rand = mulberry32(seed);
@@ -106,8 +532,44 @@ export function pruebaMezclas(valores, opts = {}, { nMezclas = 1000, seed = 42 }
   return { ...real, p: (1 + igualOMejor) / (1 + nMezclas), nulos };
 }
 
+export function pruebaMezclasHuanuco(ficha, opts = {}, { nMezclas = 2000, seed = 42 } = {}) {
+  const items = ficha.cuerdas.map(c => ({ valor: c.valor, color: c.color }));
+  const groupSizes = (ficha.grupos && ficha.grupos.length)
+    ? ficha.grupos.map(g => g.cuerdas.length)
+    : [items.length];
+  const real = evaluarValoresEnEstructura(items, groupSizes, opts);
+  const rand = mulberry32(seed);
+
+  let igualOMejorPuntaje = 0;
+  let igualOMejorBloques = 0;
+  let igualOMejorPares = 0;
+  let igualOMejorColor = 0;
+  const nulos = [];
+  const step = Math.max(1, Math.floor(nMezclas / 300));
+
+  for (let k = 0; k < nMezclas; k++) {
+    const ev = evaluarValoresEnEstructura(shuffle(items, rand), groupSizes, opts);
+    if (ev.puntaje >= real.puntaje - 1e-9) igualOMejorPuntaje++;
+    if (ev.bloques.desbalance <= real.bloques.desbalance + 1e-9) igualOMejorBloques++;
+    if (ev.nPares >= real.nPares) igualOMejorPares++;
+    if (ev.scoreColor >= real.scoreColor - 1e-9) igualOMejorColor++;
+    if (k % step === 0 && nulos.length < 300) nulos.push(ev.puntaje);
+  }
+
+  return {
+    ...real,
+    p: (1 + igualOMejorPuntaje) / (1 + nMezclas),
+    pBloques: (1 + igualOMejorBloques) / (1 + nMezclas),
+    pPares: (1 + igualOMejorPares) / (1 + nMezclas),
+    pColor: (1 + igualOMejorColor) / (1 + nMezclas),
+    nulos,
+    nMezclas,
+  };
+}
+
 // Corrección por comparaciones múltiples (Benjamini-Hochberg). Devuelve q-valores.
 export function benjaminiHochberg(ps) {
+  if (!ps.length) return [];
   const idx = ps.map((p, i) => [p, i]).sort((a, b) => a[0] - b[0]);
   const m = ps.length, q = new Array(m);
   let min = 1;

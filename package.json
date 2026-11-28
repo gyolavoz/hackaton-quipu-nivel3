@@ -15,6 +15,7 @@
     "fichas": "node scripts/fichas.mjs data/quipus_hackathon.csv data/huanuco-QU10001.csv"
   },
   "dependencies": {
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "d3": "^7.9.2"
   }
 }
