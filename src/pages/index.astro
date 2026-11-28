@@ -280,15 +280,22 @@ import Base from "../layouts/Base.astro";
             <div class="panel-head">
               <div>
                 <div class="panel-title" style="display:flex;align-items:center;gap:0.4rem">
-                  <span>Distribución de mezclas</span>
-                  <span class="help-tip" tabindex="0" data-tip="Compara el puntaje real (línea roja) contra los puntajes obtenidos al mezclar aleatoriamente las cuerdas. Barras rojas = mezclas iguales o mejores que el real.">?</span>
+                  <span>Prueba de mezclas y 6 rasgos</span>
+                  <span class="help-tip" tabindex="0" data-tip="6 rasgos (q): evidencia −log10(q) frente al corte oficial q = 0.05 (verde = sobrevive al azar). Histograma: puntaje exploratorio real vs. mezclas aleatorias.">?</span>
                 </div>
-                <div class="panel-sub" id="hist-sub">Distribución nula vs. puntaje observado</div>
+                <div class="panel-sub" id="hist-sub">Significancia por rasgo vs. distribución nula</div>
               </div>
-              <span id="sig-badge-wrap"></span>
+              <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap" class="no-print">
+                <div class="tabs">
+                  <button class="tab-btn active" data-mix="rasgos">6 rasgos (q)</button>
+                  <button class="tab-btn" data-mix="hist">Histograma</button>
+                </div>
+                <span id="sig-badge-wrap"></span>
+              </div>
             </div>
             <div class="progress-track"><div class="progress-fill" id="worker-bar"></div></div>
-            <div class="stage" id="hist-d3"></div>
+            <div class="stage" id="rasgos-q-d3"></div>
+            <div class="stage" id="hist-d3" hidden></div>
             <div class="stat-grid" id="stat-grid"></div>
           </section>
         </div>
@@ -303,6 +310,9 @@ import Base from "../layouts/Base.astro";
                   <span class="help-tip" tabindex="0" data-tip="Ranking oficial por rasgos significativos (verde: presente y q<0.05; ámbar: presente sin significancia; gris: ausente). B=Bloques, P=Pares en grupo, C=Color, J=Jerarquía G=G+G, S=Sumas repetidas, F=Cierre físico. Pts usa los sliders de exploración.">?</span>
                 </div>
                 <div class="panel-sub">Haz clic en cabeceras para ordenar o en una fila para inspeccionar</div>
+              </div>
+              <div class="zoom-controls no-print">
+                <button class="zoom-btn" id="btn-export-csv" title="Descargar resultados oficiales y p/q en CSV (incluye seed=42 y número de mezclas)">Exportar CSV</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -403,6 +413,7 @@ import Base from "../layouts/Base.astro";
       renderSensibilidadD3,
       renderQuipuD3,
       renderHistogramaD3,
+      renderRasgosQD3,
       renderScatterD3,
       renderControlD3,
     } from "../lib/charts.js";
@@ -736,10 +747,12 @@ import Base from "../layouts/Base.astro";
 
     function renderPaso4Histogram() {
       const histEl = $("hist-d3");
+      const rasgosEl = $("rasgos-q-d3");
       const statGrid = $("stat-grid");
       const badgeWrap = $("sig-badge-wrap");
       if (!state.selectedKh) {
         histEl.innerHTML = "";
+        rasgosEl.innerHTML = "";
         statGrid.innerHTML = "";
         badgeWrap.innerHTML = "";
         return;
@@ -747,6 +760,7 @@ import Base from "../layouts/Base.astro";
       const w = state.workerRes.get(state.selectedKh);
       if (!w) {
         histEl.innerHTML = "";
+        rasgosEl.innerHTML = "";
         badgeWrap.innerHTML = `<span class="badge warn">calculando…</span>`;
         statGrid.innerHTML = `<div class="stat-box" style="grid-column:span 2"><span>Ejecutando permutaciones para ${state.selectedKh}…</span></div>`;
         return;
@@ -759,6 +773,7 @@ import Base from "../layouts/Base.astro";
         badgeWrap.innerHTML = `<span class="badge ${w.nSig > 0 ? "ok" : "accent"}">${w.nSig}/6 rasgos sig. (q &lt; 0.05)</span>`;
       }
 
+      renderRasgosQD3(rasgosEl, w, RASGOS_META, { tooltipEl });
       renderHistogramaD3(histEl, w);
 
       const vacArr = w.bloques.vacios || [w.vaciosA, w.vaciosB];
@@ -1128,6 +1143,76 @@ import Base from "../layouts/Base.astro";
     document.querySelectorAll("[data-view]").forEach(btn => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
+
+    // Mini tabs 6 rasgos (q) vs Histograma
+    document.querySelectorAll("[data-mix]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const m = btn.dataset.mix;
+        document.querySelectorAll("[data-mix]").forEach(b => b.classList.toggle("active", b.dataset.mix === m));
+        $("rasgos-q-d3").hidden = m !== "rasgos";
+        $("hist-d3").hidden = m !== "hist";
+      });
+    });
+
+    function csvEsc(val) {
+      const s = val == null ? "" : String(val);
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function exportResultsCsv() {
+      if (!state.filtered.length) return;
+      const ordered = [...state.filtered].sort(officialCompare);
+      const nMezclas = Number($("p4-mezclas").value);
+      const traitCols = RASGOS_META.flatMap(m => [`${m.key}_pres`, `p_${m.key}`, `q_${m.key}`]);
+      const headers = [
+        "rank_oficial", "codigo_qu", "codigo_kh", "alias", "provenance", "museum",
+        "cuerdas_total", "cuerdas_con_valor", "vacios_total", "grupos", "pct_redondos",
+        "n_presentes", "n_sig_q05", "puntaje_exploratorio", "desbalance_bloques",
+        ...traitCols, "n_mezclas", "seed",
+      ];
+      const lines = [headers.join(",")];
+      ordered.forEach((item, idx) => {
+        const f = item.ficha;
+        const ev = item.eval;
+        const w = state.workerRes.get(f.codigo_kh);
+        const traitVals = RASGOS_META.flatMap(m => [
+          ev.rasgos[m.key] ? 1 : 0,
+          w ? w[m.pKey].toFixed(6) : "",
+          w && w[m.qKey] !== null ? w[m.qKey].toFixed(6) : "",
+        ]);
+        lines.push([
+          idx + 1,
+          f.codigo_qu,
+          f.codigo_kh,
+          f.alias || "",
+          f.provenance || "",
+          f.museum || "",
+          f.n,
+          item.conValor,
+          ev.vaciosTotal,
+          f.grupos.length,
+          (item.porcentaje * 100).toFixed(1),
+          ev.nPresentes,
+          w ? w.nSig : "",
+          ev.puntaje.toFixed(2),
+          Number.isFinite(ev.bloques.desbalance) ? (ev.bloques.desbalance * 100).toFixed(2) : "",
+          ...traitVals,
+          w ? w.nMezclas : nMezclas,
+          42,
+        ].map(csvEsc).join(","));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "resultados_quipu_nivel3.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $("btn-export-csv").addEventListener("click", exportResultsCsv);
 
     // Mini tabs Control vs Dispersión vs Sensibilidad
     document.querySelectorAll("[data-chart]").forEach(btn => {
