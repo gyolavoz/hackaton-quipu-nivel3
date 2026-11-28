@@ -236,7 +236,22 @@ function drawIncaKnots(gCord, cx, drift, mainY, len, val, fillHex, outlineHex, s
   return dec;
 }
 
-export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null } = {}) {
+function fmtEstadoValor(e) {
+  if (e === "suma_de_valores_registrados") return "Valor registrado";
+  if (e === "sin_nudos_registrados") return "Sin nudos registrados";
+  if (e === "valor_de_nudo_cero_o_no_valido") return "Nudo cero / no válido";
+  return e || "";
+}
+
+function fmtEstadoColor(e) {
+  if (e === "un_codigo") return "1 código";
+  if (e === "varios_codigos") return "Varios códigos";
+  if (e === "sin_codigo_completo") return "Código incompleto";
+  if (e === "sin_registro_color") return "Sin registro";
+  return e || "";
+}
+
+export function renderQuipuD3(container, ficha, evalResult, { compact = false, tooltipEl = null, onZoomChange = null, lengthMode = "valor" } = {}) {
   const el = typeof container === "string" ? document.querySelector(container) : container;
   if (!el) return null;
   el.innerHTML = "";
@@ -285,6 +300,12 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const nonNullVals = ficha.cuerdas.map(c => c.valor).filter(v => v !== null && v > 0);
   const maxVal = Math.max(10, d3.max(nonNullVals) || 10);
   const lenScale = d3.scaleSqrt().domain([0, maxVal]).range([compact ? 14 : 24, cordMaxLen]);
+
+  const validLens = ficha.cuerdas.map(c => c.longitud_cm).filter(v => v !== null && v > 0);
+  const useCmLen = lengthMode === "cm" && validLens.length > 0;
+  const cmLenScale = useCmLen
+    ? d3.scaleLinear().domain([0, Math.max(10, d3.max(validLens))]).range([compact ? 12 : 20, cordMaxLen])
+    : null;
 
   const svg = d3.select(el)
     .append("svg")
@@ -462,7 +483,9 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const cx = xScale(i);
     const col = ascherColor(c.color);
     const isNull = c.valor === null;
-    const len = isNull ? (compact ? 16 : 26) : lenScale(c.valor);
+    const len = useCmLen
+      ? (c.longitud_cm !== null && c.longitud_cm > 0 ? cmLenScale(c.longitud_cm) : (compact ? 16 : 26))
+      : (isNull ? (compact ? 16 : 26) : lenScale(c.valor));
     const strokeW = compact ? Math.max(1.4, Math.min(2.8, cordStep * 0.42)) : Math.max(2.1, Math.min(4.4, cordStep * 0.36));
     const drift = Math.sin(i * 1.7 + 0.4) * (compact ? 0.9 : 2.1);
     const p1 = { x: cx + drift * 0.35, y: mainY + len * 0.55 };
@@ -557,13 +580,20 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
           .attr("fill", "transparent")
           .style("cursor", "crosshair")
           .on("mouseenter", (event) => {
+            const estVal = fmtEstadoValor(c.estado_valor);
+            const estCol = fmtEstadoColor(c.estado_color);
+            const posCmTxt = c.posicion_cm !== null ? ` (${c.posicion_cm} cm)` : "";
+            const longTxt = c.longitud_cm !== null ? `<div><strong>Longitud:</strong> ${c.longitud_cm} cm</div>` : "";
+            const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
             tooltipEl.style.opacity = "1";
             tooltipEl.innerHTML = `
-              <div class="tt-head">${ficha.codigo_kh} · Posición ${c.posicion ?? i + 1}</div>
-              <div><strong>Valor:</strong> ${c.valor}</div>
+              <div class="tt-head">${ficha.codigo_kh} · Pos. ${c.posicion ?? i + 1}${posCmTxt}</div>
+              <div><strong>Valor:</strong> ${c.valor}${estVal ? ` · ${estVal}` : ""}</div>
               <div><strong>Nudos incas:</strong> ${decInfo.summary}</div>
-              <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}</div>
+              ${longTxt}
+              <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
               <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos !== null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
+              ${incTxt}
             `;
             moveTooltip(event, tooltipEl);
           })
@@ -581,12 +611,19 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .attr("fill", "transparent")
         .style("cursor", "crosshair")
         .on("mouseenter", (event) => {
+          const estVal = fmtEstadoValor(c.estado_valor);
+          const estCol = fmtEstadoColor(c.estado_color);
+          const posCmTxt = c.posicion_cm !== null ? ` (${c.posicion_cm} cm)` : "";
+          const longTxt = c.longitud_cm !== null ? `<div><strong>Longitud:</strong> ${c.longitud_cm} cm</div>` : "";
+          const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
           tooltipEl.style.opacity = "1";
           tooltipEl.innerHTML = `
-            <div class="tt-head">${ficha.codigo_kh} · Posición ${c.posicion ?? i + 1}</div>
-            <div><strong>Valor:</strong> Vacío (no suma)</div>
-            <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}</div>
+            <div class="tt-head">${ficha.codigo_kh} · Pos. ${c.posicion ?? i + 1}${posCmTxt}</div>
+            <div><strong>Valor:</strong> Vacío (no suma)${estVal ? ` · ${estVal}` : ""}</div>
+            ${longTxt}
+            <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
             <div><strong>Grupo:</strong> ${c.grupo}</div>
+            ${incTxt}
           `;
           moveTooltip(event, tooltipEl);
         })

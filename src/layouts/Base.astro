@@ -453,7 +453,9 @@ const { title = "Quipu Analytics · Nivel 3 & Nivel 2" } = Astro.props;
     cursor: pointer;
     line-height: 1.2;
   }
-  .zoom-btn:hover { background: var(--surface); }
+  .zoom-btn:hover:not(:disabled) { background: var(--surface); }
+  .zoom-btn.active { background: var(--ink); color: #fffdf9; }
+  .zoom-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .d3-axis-label {
     font-family: var(--mono);
     font-size: 11px;

@@ -34,6 +34,16 @@ function toNumOrNull(val) {
   return Number.isFinite(n) ? n : null;
 }
 
+function parseIncidencias(raw) {
+  if (!raw || raw === "[]") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
 // ---------- Fichas: una secuencia por codigo_kh (no se mezclan KH distintos) ----------
 export function buildFichas(rows) {
   const byKh = new Map();
@@ -55,6 +65,7 @@ export function buildFichas(rows) {
       uid,
       posicion: toNumOrNull(rawPos),
       color: rawColor || null,
+      estado_color: r.estado_color ?? "",
       valor: toNumOrNull(rawVal), // vacío = no disponible
       estado_valor: r.estado_valor ?? "",
       grupo: rawGrupo || "G0",
@@ -62,7 +73,9 @@ export function buildFichas(rows) {
       grupo_inicio_cm: toNumOrNull(r.grupo_inicio_cm),
       group_spacing_cm: toNumOrNull(r.group_spacing_cm),
       posicion_cm: toNumOrNull(r.posicion_cm),
+      longitud_cm: toNumOrNull(r.longitud_cm ?? r.cord_length_cm),
       n_nudos: toNumOrNull(r.n_nudos),
+      incidencias: parseIncidencias(r.incidencias_json),
     });
   }
 

@@ -252,10 +252,15 @@ import Base from "../layouts/Base.astro";
                 </div>
                 <div class="panel-sub mono" id="selected-meta">—</div>
               </div>
-              <div class="zoom-controls no-print" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
-                <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
-                <button class="zoom-btn" id="btn-zoom-reset" title="Restablecer zoom">100%</button>
-                <button class="zoom-btn" id="btn-zoom-in" aria-label="Acercar">+</button>
+              <div style="display:flex;align-items:center;gap:0.35rem;flex-shrink:0" class="no-print">
+                <div class="zoom-controls">
+                  <button class="zoom-btn" id="btn-length-mode" title="Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)">Largo: Valor</button>
+                </div>
+                <div class="zoom-controls" title="Rueda para hacer zoom · Arrastra para mover · Doble clic para restablecer">
+                  <button class="zoom-btn" id="btn-zoom-out" aria-label="Alejar">−</button>
+                  <button class="zoom-btn" id="btn-zoom-reset" title="Restablecer zoom">100%</button>
+                  <button class="zoom-btn" id="btn-zoom-in" aria-label="Acercar">+</button>
+                </div>
               </div>
             </div>
             <div class="chip-strip" id="ficha-chips"></div>
@@ -396,6 +401,7 @@ import Base from "../layouts/Base.astro";
       sortDir: -1,
       activeView: "dashboard",
       activeRightChart: "control",
+      lengthMode: "valor",
       quipuZoom: null,
     };
 
@@ -592,9 +598,20 @@ import Base from "../layouts/Base.astro";
       $("selected-meta").textContent =
         `${f.codigo_qu}${f.esReferencia ? "" : ` / ${f.codigo_kh}`}${f.alias ? ` (${f.alias})` : ""} · ${f.n} cuerdas · ${f.grupos.length} grupos · ${Math.round(current.porcentaje * 100)}% red.${vacTxt}`;
 
+      const hasRealLen = f.cuerdas.some(c => c.longitud_cm !== null && c.longitud_cm > 0);
+      const lenBtn = $("btn-length-mode");
+      const effLenMode = hasRealLen ? state.lengthMode : "valor";
+      lenBtn.disabled = !hasRealLen;
+      lenBtn.classList.toggle("active", effLenMode === "cm");
+      lenBtn.textContent = effLenMode === "cm" ? "Largo: cm" : "Largo: Valor";
+      lenBtn.title = hasRealLen
+        ? "Alternar largo visual de cuerdas entre valor numérico y longitud física real (cm)"
+        : "Sin longitud_cm registrada en esta ficha";
+
       state.quipuZoom = renderQuipuD3(stageEl, f, ev, {
         compact: false,
         tooltipEl,
+        lengthMode: effLenMode,
         onZoomChange: (k) => {
           $("btn-zoom-reset").textContent = `${Math.round(k * 100)}%`;
         },
@@ -889,6 +906,10 @@ import Base from "../layouts/Base.astro";
 
     $("btn-run-worker").addEventListener("click", () => runWorker());
     $("p4-mezclas").addEventListener("change", () => runWorker());
+    $("btn-length-mode").addEventListener("click", () => {
+      state.lengthMode = state.lengthMode === "valor" ? "cm" : "valor";
+      renderPaso2();
+    });
     $("btn-zoom-in").addEventListener("click", () => state.quipuZoom?.zoomIn());
     $("btn-zoom-out").addEventListener("click", () => state.quipuZoom?.zoomOut());
     $("btn-zoom-reset").addEventListener("click", () => state.quipuZoom?.reset());
