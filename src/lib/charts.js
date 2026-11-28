@@ -243,22 +243,48 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   if (!ficha || !ficha.cuerdas?.length) return null;
 
   const n = ficha.cuerdas.length;
-  const minStep = compact ? 4.5 : (n > 65 ? 9 : n > 45 ? 12 : 16);
+  const grupos = ficha.grupos || [{ index: 0, inicio: 0, fin: n - 1, cuerdas: ficha.cuerdas, suma: 0, espacioDespuesCm: null }];
+
+  // Distribución horizontal incorporando espacios en cm entre grupos (acotados para no aplastar cuerdas)
+  const rawCordU = new Array(n);
+  const rawGroupU = [];
+  let cursorU = 0;
+  grupos.forEach((grp, gi) => {
+    const gStartU = cursorU;
+    for (let idx = grp.inicio; idx <= grp.fin; idx++) {
+      rawCordU[idx] = cursorU + 0.5;
+      cursorU += 1;
+    }
+    const gEndU = cursorU;
+    let gapU = 0;
+    if (gi < grupos.length - 1) {
+      const sp = grp.espacioDespuesCm;
+      gapU = (sp !== null && sp > 0)
+        ? Math.min(2.6, 0.45 + 0.62 * Math.sqrt(sp))
+        : (compact ? 0.14 : 0.28);
+      cursorU += gapU;
+    }
+    rawGroupU.push({ grp, gStartU, gEndU, gapU, sp: grp.espacioDespuesCm });
+  });
+  const totalUnits = Math.max(1, cursorU);
+
+  const minStep = compact ? 4.2 : (n > 65 ? 8.5 : n > 45 ? 11.5 : 15);
   const margin = compact
     ? { top: 20, right: 10, bottom: 12, left: 10 }
     : { top: 58, right: 18, bottom: 38, left: 18 };
 
-  const baseW = compact ? 340 : Math.max(660, margin.left + margin.right + n * minStep);
+  const baseW = compact ? 340 : Math.max(680, margin.left + margin.right + totalUnits * minStep);
   const innerW = baseW - margin.left - margin.right;
+  const unitPx = innerW / totalUnits;
+  const cordStep = unitPx;
+  const xScale = (i) => margin.left + rawCordU[i] * unitPx;
+
   const cordMaxLen = compact ? 62 : 140;
   const height = margin.top + cordMaxLen + margin.bottom;
 
   const nonNullVals = ficha.cuerdas.map(c => c.valor).filter(v => v !== null && v > 0);
   const maxVal = Math.max(10, d3.max(nonNullVals) || 10);
   const lenScale = d3.scaleSqrt().domain([0, maxVal]).range([compact ? 14 : 24, cordMaxLen]);
-
-  const xScale = (i) => margin.left + ((i + 0.5) / n) * innerW;
-  const cordStep = innerW / n;
 
   const svg = d3.select(el)
     .append("svg")
@@ -278,11 +304,16 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const viewport = svg.append("g").attr("class", "quipu-viewport");
   const mainY = margin.top;
 
-  // Bandas de grupos contiguos (grupo_uid)
-  const grupos = ficha.grupos || [{ index: 0, inicio: 0, fin: n - 1, cuerdas: ficha.cuerdas, suma: 0 }];
-  grupos.forEach((grp, gi) => {
-    const gx0 = margin.left + (grp.inicio / n) * innerW;
-    const gx1 = margin.left + ((grp.fin + 1) / n) * innerW;
+  // Bandas de grupos contiguos (grupo_uid) y etiquetas de espaciado en cm
+  const groupBounds = rawGroupU.map(({ grp, gStartU, gEndU, gapU, sp }) => ({
+    grp,
+    gx0: margin.left + gStartU * unitPx,
+    gx1: margin.left + gEndU * unitPx,
+    gapPx: gapU * unitPx,
+    sp,
+  }));
+
+  groupBounds.forEach(({ grp, gx0, gx1, gapPx, sp }, gi) => {
     const gw = Math.max(2, gx1 - gx0);
 
     if (gi % 2 === 0) {
@@ -311,7 +342,41 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .attr("fill", "#6B6257")
         .text(`G${gi + 1}${gw > 36 ? `·${grp.suma}` : ""}`);
     }
+
+    if (!compact && gi < groupBounds.length - 1 && sp !== null && sp > 0 && gapPx >= 12) {
+      const nextGx0 = groupBounds[gi + 1].gx0;
+      const midGap = (gx1 + nextGx0) / 2;
+      const by = mainY + 18;
+      viewport.append("line")
+        .attr("x1", gx1 + 2).attr("x2", nextGx0 - 2)
+        .attr("y1", by).attr("y2", by)
+        .attr("stroke", "#A89B87").attr("stroke-width", 0.9);
+      [gx1 + 2, nextGx0 - 2].forEach(tx => {
+        viewport.append("line")
+          .attr("x1", tx).attr("x2", tx)
+          .attr("y1", by - 3).attr("y2", by + 3)
+          .attr("stroke", "#A89B87").attr("stroke-width", 0.9);
+      });
+      viewport.append("text")
+        .attr("x", midGap)
+        .attr("y", by + 11)
+        .attr("text-anchor", "middle")
+        .attr("font-size", "8.5px")
+        .attr("font-family", "var(--mono)")
+        .attr("fill", "#7A6F62")
+        .text(`${Number.isInteger(sp) ? sp : sp.toFixed(1)} cm`);
+    }
   });
+
+  const boundaryX = (cordIdx) => {
+    const gMatch = groupBounds.findIndex(gb => gb.grp.fin + 1 === cordIdx);
+    if (gMatch >= 0 && gMatch < groupBounds.length - 1) {
+      return (groupBounds[gMatch].gx1 + groupBounds[gMatch + 1].gx0) / 2;
+    }
+    if (cordIdx <= 0) return margin.left;
+    if (cordIdx >= n) return baseW - margin.right;
+    return (xScale(cordIdx - 1) + xScale(cordIdx)) / 2;
+  };
 
   // Líneas de corte entre K bloques (2, 3 o 4)
   const rawCortes = evalResult?.bloques?.cortesCuerda;
@@ -321,7 +386,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const sumas = evalResult?.bloques?.sumas || (evalResult?.bloques ? [evalResult.bloques.A, evalResult.bloques.B] : []);
 
   cortes.forEach((cutIdx) => {
-    const cutX = margin.left + (cutIdx / n) * innerW;
+    const cutX = boundaryX(cutIdx);
     viewport.append("line")
       .attr("x1", cutX).attr("x2", cutX)
       .attr("y1", mainY - (compact ? 14 : 34))
@@ -336,8 +401,8 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const blockColors = ["#2D4A68", "#8A621A", "#587450", "#6E4968"];
     const spans = [0, ...cortes, n];
     for (let bi = 0; bi < sumas.length; bi++) {
-      const bx0 = margin.left + (spans[bi] / n) * innerW;
-      const bx1 = margin.left + (spans[bi + 1] / n) * innerW;
+      const bx0 = boundaryX(spans[bi]);
+      const bx1 = boundaryX(spans[bi + 1]);
       const bMid = (bx0 + bx1) / 2;
       viewport.append("text")
         .attr("x", bMid)

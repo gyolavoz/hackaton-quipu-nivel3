@@ -59,6 +59,8 @@ export function buildFichas(rows) {
       estado_valor: r.estado_valor ?? "",
       grupo: rawGrupo || "G0",
       grupo_ordinal: toNumOrNull(r.grupo_ordinal),
+      grupo_inicio_cm: toNumOrNull(r.grupo_inicio_cm),
+      group_spacing_cm: toNumOrNull(r.group_spacing_cm),
       posicion_cm: toNumOrNull(r.posicion_cm),
       n_nudos: toNumOrNull(r.n_nudos),
     });
@@ -86,12 +88,27 @@ export function buildFichas(rows) {
           cuerdas: [c],
           suma: c.valor ?? 0,
           conValor: c.valor !== null ? 1 : 0,
+          inicioCm: c.grupo_inicio_cm,
+          spacingCm: c.group_spacing_cm,
+          espacioDespuesCm: null,
         });
       } else {
         last.fin = i;
         last.cuerdas.push(c);
         last.suma += c.valor ?? 0;
         if (c.valor !== null) last.conValor += 1;
+        if (last.inicioCm === null && c.grupo_inicio_cm !== null) last.inicioCm = c.grupo_inicio_cm;
+        if (last.spacingCm === null && c.group_spacing_cm !== null) last.spacingCm = c.group_spacing_cm;
+      }
+    }
+
+    for (let gi = 0; gi < grupos.length - 1; gi++) {
+      const cur = grupos[gi];
+      const nxt = grupos[gi + 1];
+      if (cur.spacingCm !== null) {
+        cur.espacioDespuesCm = cur.spacingCm;
+      } else if (cur.inicioCm !== null && nxt.inicioCm !== null && nxt.inicioCm >= cur.inicioCm) {
+        cur.espacioDespuesCm = +(nxt.inicioCm - cur.inicioCm).toFixed(1);
       }
     }
 
@@ -547,11 +564,16 @@ export const HUANUCO_REF = (() => {
     posicion_cm: null,
     n_nudos: null,
   }));
+  const HUANUCO_SPACING = { G1: 2.0, G2: 4.0, G3: 2.0, G4: 3.0, G5: 6.0, G6: 2.0, G7: null };
   const grupos = [];
   cuerdas.forEach((c, i) => {
     const last = grupos[grupos.length - 1];
     if (!last || last.id !== c.grupo) {
-      grupos.push({ id: c.grupo, index: grupos.length, inicio: i, fin: i, cuerdas: [c], suma: c.valor, conValor: 1 });
+      const sp = HUANUCO_SPACING[c.grupo] ?? null;
+      grupos.push({
+        id: c.grupo, index: grupos.length, inicio: i, fin: i, cuerdas: [c],
+        suma: c.valor, conValor: 1, inicioCm: null, spacingCm: sp, espacioDespuesCm: sp,
+      });
     } else {
       last.fin = i;
       last.cuerdas.push(c);
