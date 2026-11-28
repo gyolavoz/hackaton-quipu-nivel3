@@ -301,7 +301,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
   const maxVal = Math.max(10, d3.max(nonNullVals) || 10);
   const lenScale = d3.scaleSqrt().domain([0, maxVal]).range([compact ? 14 : 24, cordMaxLen]);
 
-  const validLens = ficha.cuerdas.map(c => c.longitud_cm).filter(v => v !== null && v > 0);
+  const validLens = ficha.cuerdas.map(c => c.longitud_cm).filter(v => v != null && v > 0);
   const useCmLen = lengthMode === "cm" && validLens.length > 0;
   const cmLenScale = useCmLen
     ? d3.scaleLinear().domain([0, Math.max(10, d3.max(validLens))]).range([compact ? 12 : 20, cordMaxLen])
@@ -484,7 +484,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
     const col = ascherColor(c.color);
     const isNull = c.valor === null;
     const len = useCmLen
-      ? (c.longitud_cm !== null && c.longitud_cm > 0 ? cmLenScale(c.longitud_cm) : (compact ? 16 : 26))
+      ? (c.longitud_cm != null && c.longitud_cm > 0 ? cmLenScale(c.longitud_cm) : (compact ? 16 : 26))
       : (isNull ? (compact ? 16 : 26) : lenScale(c.valor));
     const strokeW = compact ? Math.max(1.4, Math.min(2.8, cordStep * 0.42)) : Math.max(2.1, Math.min(4.4, cordStep * 0.36));
     const drift = Math.sin(i * 1.7 + 0.4) * (compact ? 0.9 : 2.1);
@@ -582,8 +582,8 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
           .on("mouseenter", (event) => {
             const estVal = fmtEstadoValor(c.estado_valor);
             const estCol = fmtEstadoColor(c.estado_color);
-            const posCmTxt = c.posicion_cm !== null ? ` (${c.posicion_cm} cm)` : "";
-            const longTxt = c.longitud_cm !== null ? `<div><strong>Longitud:</strong> ${c.longitud_cm} cm</div>` : "";
+            const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
+            const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
             const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
             tooltipEl.style.opacity = "1";
             tooltipEl.innerHTML = `
@@ -592,7 +592,7 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
               <div><strong>Nudos incas:</strong> ${decInfo.summary}</div>
               ${longTxt}
               <div><strong>Color:</strong> <span class="swatch" style="background:${col.hex}"></span> ${col.label}${estCol ? ` · ${estCol}` : ""}</div>
-              <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos !== null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
+              <div><strong>Grupo:</strong> ${c.grupo}${c.n_nudos != null ? ` · <strong>Reg. nudos:</strong> ${c.n_nudos}` : ""}</div>
               ${incTxt}
             `;
             moveTooltip(event, tooltipEl);
@@ -613,8 +613,8 @@ export function renderQuipuD3(container, ficha, evalResult, { compact = false, t
         .on("mouseenter", (event) => {
           const estVal = fmtEstadoValor(c.estado_valor);
           const estCol = fmtEstadoColor(c.estado_color);
-          const posCmTxt = c.posicion_cm !== null ? ` (${c.posicion_cm} cm)` : "";
-          const longTxt = c.longitud_cm !== null ? `<div><strong>Longitud:</strong> ${c.longitud_cm} cm</div>` : "";
+          const posCmTxt = c.posicion_cm != null ? ` (${c.posicion_cm} cm)` : "";
+          const longTxt = `<div><strong>Longitud:</strong> ${c.longitud_cm != null ? `${c.longitud_cm} cm` : "—"}</div>`;
           const incTxt = c.incidencias?.length ? `<div style="color:#9e2a2b"><strong>⚠ Incidencia:</strong> ${c.incidencias.join(", ")}</div>` : "";
           tooltipEl.style.opacity = "1";
           tooltipEl.innerHTML = `
