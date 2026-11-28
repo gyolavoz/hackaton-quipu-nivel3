@@ -29,7 +29,16 @@ Regla: ¿se puede partir la ficha en dos bloques de cuerdas contiguas cuyas suma
 **Conclusión:** que dos bloques sumen parecido, por sí solo, es coincidencia aritmética. Por eso la firma debe ser más estricta.
 
 ### Paso 1 del embudo: filtro de números redondos
-Huánuco es un quipu de planificación: 100 % de sus valores son múltiplos de 10. Una ficha pasa si tiene ≥ 10 cuerdas con valor y ≥ 80 % de ellas son múltiplos de 10. Resultado: **13 de 445 fichas** (`public/redondos.json`).
+Huánuco es un quipu de planificación: 100 % de sus valores son múltiplos de 10. Variable usada: solo `valor`. El embudo (`npm run redondos`, `public/redondos.json`):
+
+| Paso | Criterio | Fichas | Por qué |
+|---|---|---|---|
+| Inicio | Fichas del corpus (`codigo_kh`) | 587 | Unidad de análisis: una ficha, sin mezclar fichas de una misma unidad QU. |
+| a | Al menos 1 cuerda con valor registrado | 565 | Sin ningún valor no hay nada que evaluar. Los vacíos no se cuentan como cero. |
+| b | Al menos 10 cuerdas con valor | **445** | Con pocas cuerdas, que todas sean redondas puede ocurrir por azar. Las fichas que no llegan **no se descartan por no parecerse a Huánuco**, sino por falta de datos. |
+| c | ≥ 80 % de sus valores son múltiplos de 10 | **13** | Rasgo de quipu de planificación (cuotas redondas). Huánuco: 100 %. |
+
+Los umbrales de b y c son una decisión del equipo, no de una fuente; por eso se muestra la tabla de sensibilidad. Al citar el resultado: "13 de 445 fichas evaluables" o "13 de 587 fichas del corpus".
 
 Los umbrales son una decisión del equipo, así que se muestra la sensibilidad (fichas que pasan con cada combinación):
 

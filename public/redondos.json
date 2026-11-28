@@ -1,5 +1,5 @@
 {
- "generado": "2026-11-28T04:49:54.022Z",
+ "generado": "2026-11-28T05:15:31.464Z",
  "parametros": {
   "minCuerdas": 10,
   "minPorcentaje": 0.8,
@@ -7,9 +7,32 @@
  },
  "resumen": {
   "fichas": 587,
+  "conAlgunValor": 565,
   "evaluadas": 445,
   "pasan": 13
  },
+ "embudo": [
+  {
+   "paso": "inicio",
+   "criterio": "Fichas del corpus (codigo_kh)",
+   "fichas": 587
+  },
+  {
+   "paso": "a",
+   "criterio": "Con al menos 1 cuerda con valor",
+   "fichas": 565
+  },
+  {
+   "paso": "b",
+   "criterio": "Con al menos 10 cuerdas con valor",
+   "fichas": 445
+  },
+  {
+   "paso": "c",
+   "criterio": ">= 80% de valores múltiplos de 10",
+   "fichas": 13
+  }
+ ],
  "pasan": [
   {
    "codigo_qu": "QU0442",
