@@ -1,59 +1,77 @@
-# Quipu · Nivel 3 & Nivel 2 — ¿Forma de Huánuco o coincidencia?
+# Quipu · Nivel 3 & Nivel 2 — ¿Regularidad o coincidencia aritmética?
 
-**Hackatón Global del Quipu 2026** · Pregunta principal: **Nivel 3** · Secundaria: **Nivel 2**
+**Hackatón Global del Quipu 2026**
+* **Pregunta principal (Nivel 3):** ¿Cómo demostrar que las correspondencias identificadas responden a una regularidad verificable y no a una coincidencia?
+* **Pregunta secundaria (Nivel 2):** ¿Cuáles son los cinco quipus arqueológicos del corpus que mejor representan el género del modelo etnohistórico y qué evidencias sustentan su selección?
 
-## Qué hace
-1. **Referencia etnohistórica verificable (`QU1001`):** Formaliza el modelo de Huánuco (26 cuerdas de nivel 1, 7 grupos, 2,000 estatal vs. 1,880 local con cuerdas 25 y 26 como cola, 96.2 % múltiplos de 10).
-2. **Filtro estructural de números redondos (Paso 1):** Separa las fichas del corpus con mayoría de múltiplos exactos (típicas de planificación, no de conteo irregular) sin depender del orden de las cuerdas.
-3. **Inspección visual y nudos incas en D3.js (Paso 2):** Renderiza las cuerdas agrupadas por `grupo_uid`, con colores Ascher, nudos decimales posicionales (simples, en ocho y largos), zoom interactivo 8× y reporte de vacíos por bloque.
-4. **Regla compuesta por grupos y color (Paso 3):** Evalúa en vivo 4 rasgos combinables con pesos ajustables:
-   - Balance de dos bloques contiguos por grupos (`|A - B| / (A + B)`).
-   - Pares de valores iguales adyacentes.
-   - Coherencia cromática intra-grupo (códigos Ascher, sin suponer correspondencia fija color–servicio).
-   - Similitud de las dos cuerdas finales.
-5. **Prueba de mezclas y Benjamini-Hochberg (Paso 4 — Nivel 3):** Permuta las cuerdas dentro de cada ficha (manteniendo pegados valor y color de cada cuerda y conservando los tamaños de grupo), calcula `p` empírico y ajusta por comparaciones múltiples con Benjamini-Hochberg (`q < 0.05`).
-6. **Top 5 para el arqueólogo (Paso 5 — Nivel 2):** Presenta las 5 mejores candidatas con diagrama compacto, vacíos por bloque, resultado de significancia y comparativa explícita **#5 vs #6**.
+---
+
+## Cómo funciona la solución
+
+Aplicación web 100 % estática e interactiva que procesa en tiempo real el CSV oficial del corpus en el navegador (sin backend, sin caja negra de ML y sin redistribuir datos protegidos):
+
+1. **Referencia etnohistórica (`QU1001`):** Integra las 26 cuerdas de nivel 1 y 7 grupos del modelo de Huánuco (`2,000` estatal vs. `1,880` local, con cuerdas 25 y 26 como cola y `96.2 %` múltiplos de 10) para validar la regla ante el jurado.
+2. **Paso 1 — Filtro de números redondos:** Separa fichas con `>= 10` cuerdas con valor donde `>= 80 %` son múltiplos exactos de 10 (típico de planificación, no de conteos irregulares). Este criterio es independiente del orden de las cuerdas, por lo que no sesga la prueba estadística posterior.
+3. **Paso 2 — Visor arqueológico en D3.js:** Dibuja las cuerdas colgantes agrupadas por `grupo_uid`, con colores Ascher reales, nudos decimales posicionales (simples, en ocho y largos), zoom 8× y conteo explícito de campos vacíos.
+4. **Paso 3 — Regla compuesta por grupos y color (0–100):** Combina 4 rasgos con pesos configurables en vivo:
+   * **Bloques contiguos por grupos (`2`, `3` o `4`):** Respeta siempre las fronteras reales de `grupo_uid` y encuentra el corte óptimo por programación dinámica exacta en $O(K \cdot G^2)$ minimizando el desbalance relativo $\frac{1}{T}\sum_{j=1}^K |S_j - T/K|$.
+   * **Pares iguales seguidos:** Cuerdas adyacentes con el mismo valor positivo.
+   * **Coherencia cromática intra-grupo:** Repetición de códigos Ascher dentro de cada grupo, sin asumir una equivalencia fija entre color y tipo de servicio.
+   * **Cola final:** Similitud entre las dos últimas cuerdas con valor.
+5. **Paso 4 — Validación contra el azar (Web Worker):** Permuta las cuerdas dentro de cada ficha $N$ veces (`500`–`10,000`, con semilla fija Mulberry32), **manteniendo unidos valor y color de cada cuerda y conservando los tamaños de grupo**, y ajusta los $p$-valores del corpus arqueológico con **Benjamini-Hochberg** (`q < 0.05`).
+6. **Paso 5 — Top 5 finalistas y comparativa `#5 vs #6`:** Presenta las 5 mejores candidatas con diagrama compacto, vacíos por bloque, significancia estadística (`p`, `q`) y la comparación explícita de qué evidencia separó al puesto #5 del #6.
+
+---
 
 ## Cómo reproducir
-1. Descarga los datos oficiales del sitio del evento y colócalos en `data/` (no se versionan, ver bases §8):
-   `data/quipus_hackathon.csv` (y opcionalmente `data/huanuco-QU10001.csv`).
-2. `npm install`
-3. **Dashboard interactivo en vivo:** `npm run dev` (carga `data/quipus_hackathon.csv` automáticamente en local sin incluirlo en `dist/`, y permite cargar/arrastrar cualquier CSV en producción estática `npm run build`).
-4. **Scripts CLI de línea base (`v0` y paso 1):**
-   - `npm run redondos` (paso 1 del embudo)
-   - `npm run v0` (regla básica de dos bloques con y sin cola)
-   - `npm run huanuco` (prueba de cordura sobre `data/huanuco-QU10001.csv`)
 
-Stack: Astro 5 (sitio 100 % estático) + D3.js + Web Worker + JavaScript puro (`src/lib/core.js`).
+Requisitos: **Node.js `>= 20.3.0`** y `npm >= 9.6.5`.
 
-## Resultados clave
+1. Descarga el CSV oficial del corpus desde los recursos de la hackatón y colócalo en `data/quipus_hackathon.csv` (la carpeta `data/` está en `.gitignore` y nunca se sube al repositorio ni a `dist/`, ver bases §8).
+2. Instala dependencias y ejecuta el panel en local:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   En desarrollo (`npm run dev`), la app carga automáticamente `data/quipus_hackathon.csv`. Para producción estática (`npm run build`), genera `dist/` sin incluir ningún CSV y permite cargar o arrastrar el archivo directamente en el navegador.
+3. **Scripts CLI auxiliares (línea base `v0`):**
+   * `npm run redondos` — Ejecuta el filtro de números redondos y genera la tabla de sensibilidad.
+   * `npm run v0` — Evalúa la regla básica de dos bloques con y sin cola (`20,000` mezclas).
 
-### Línea base v0 (solo dos bloques contiguos)
-En 148 fichas elegibles (15–60 cuerdas, ≥ 80 % completitud), con 20,000 mezclas y corrección Benjamini-Hochberg (`q < 0.05`):
-* Con 2 cuerdas de cola: **58** parecen calzar (< 2 % desbalance), **0** sobreviven a las mezclas.
-* Sin cola: **63** parecen calzar, **1** (`KH0134`) sobrevive en solitario.
+Stack: Astro 5 (`output: "static"`) · D3.js · Web Worker · JavaScript puro ([src/lib/core.js](src/lib/core.js)).
 
-**Conclusión:** Que dos bloques sumen parecido, por sí solo, es coincidencia aritmética.
+---
 
-### Embudo v1 (números redondos + estructura por grupos y color)
-* **Paso 1 (≥ 10 cuerdas con valor, ≥ 80 % múltiplos de 10):** de **587** fichas totales, **445** son evaluables (`142` quedan fuera por tener < 10 valores) y **13** pasan el filtro (**2.9 %**).
-* **Sensibilidad:** con distintos umbrales (5–15 cuerdas mínimas y 70 %–100 %), las candidatas oscilan entre **4 y 30** fichas (1 %–6 % del corpus).
-* **Validación contra el azar:** las 13 candidatas se evalúan en vivo contra miles de permutaciones y corrección Benjamini-Hochberg sin forzar coincidencias cuando `q ≥ 0.05`.
+## Resultados y uso del corpus
 
-## Supuestos y límites (Murra 1983 y bases)
-* **Vacíos no son ceros:** los campos vacíos (`null`) se excluyen del conteo de múltiplos y no suman. Cada ficha reporta explícitamente `vacíos A / B` para indicar si un bloque está incompleto.
-* **No se mezclan fichas KH:** unidad de análisis = `(codigo_qu, codigo_kh)`, ordenadas por `posicion` y `cuerda_uid`.
-* **Cautela etnohistórica (Murra, 1983):** la articulación mit'a entre el Estado y los grupos étnicos no era uniforme en todo el Tawantinsuyu; por ello usamos proporciones relativas y validamos contra el orden interno en lugar de buscar sumas fijas de `2,000` o asumir que un color significa siempre el mismo servicio.
+El detalle metodológico completo está documentado en [USO_DEL_CORPUS.md](USO_DEL_CORPUS.md).
+
+* **Línea base `v0` (solo dos bloques contiguos):** Sobre `148` fichas elegibles (`15`–`60` cuerdas, `>= 80 %` completitud, `20,000` mezclas, `q < 0.05`), **58** fichas parecían calzar con cola de 2 cuerdas (< 2 % desbalance), pero **0** sobrevivieron a las mezclas (y sin cola, **63** parecían calzar y solo **1** sobrevivió). Esto demuestra que la simple igualdad de dos sumas es coincidencia aritmética.
+* **Embudo `v1` (números redondos + grupos + color):** De **587** fichas (`37,526` cuerdas de nivel 1), **445** resultan evaluables y **142** se reportan como no evaluables (`< 10` cuerdas con valor). **13** fichas (`2.9 %`) pasan el filtro de múltiplos de 10 (rango de `4` a `30` en la matriz de sensibilidad), y se evalúan con transparencia frente a las mezclas sin forzar significancia cuando `q >= 0.05`.
+
+---
+
+## Supuestos, límites y cautela etnohistórica
+
+* **Un campo vacío no es cero:** Los valores `null` se excluyen del cálculo de múltiplos y no suman; cada ficha reporta explícitamente cuántos vacíos tiene cada bloque.
+* **Unidades independientes:** Cada análisis opera sobre `(codigo_qu, codigo_kh)` sin mezclar fichas distintas; orden físico por `posicion` y desempate por `cuerda_uid`.
+* **Cautela de Murra (1983) y las bases:** La articulación de la mit'a entre el Tawantinsuyu y los grupos étnicos variaba regionalmente. Por eso evaluamos proporciones relativas y habilitamos particiones en `2`, `3` o `4` bloques en lugar de buscar sumas fijas de `2,000`. Una coincidencia estructural es evidencia de compatibilidad formal, no una traducción del quipu ni prueba de que registrara los mismos servicios.
+
+---
 
 ## Declaración de uso de IA (§9)
-* **Herramienta utilizada:** Asistente de programación con IA (Antigravity / Gemini) durante el desarrollo de la aplicación web en la hackatón.
-* **Partes asistidas:** Refactorización del motor en [src/lib/core.js](src/lib/core.js) (agrupación por `grupo_uid`, métrica de coherencia de color y referencia `QU1001`), ejecución en segundo plano ([src/lib/worker.js](src/lib/worker.js)), visualizaciones interactivas con D3.js ([src/lib/charts.js](src/lib/charts.js)) y diseño del panel estadístico ([src/pages/index.astro](src/pages/index.astro), [src/layouts/Base.astro](src/layouts/Base.astro)).
-* **Verificación realizada por el equipo:** Se comprobaron manualmente y mediante scripts en Node los conteos exactos del corpus (`37,526` cuerdas, `587` fichas, `445` evaluables, `13` redondas), los valores y colores oficiales de `QU1001` (`2,000 / 1,880`), la exclusión de `data/` en el build (`0` CSVs en `dist/`) y la coherencia estadística de la prueba de permutaciones con Benjamini-Hochberg.
+
+* **Herramienta utilizada:** Asistente de programación con IA (Antigravity / Gemini) durante el desarrollo en la hackatón.
+* **Módulos asistidos:** Motor de cálculo en [src/lib/core.js](src/lib/core.js), ejecución paralela en [src/lib/worker.js](src/lib/worker.js), visualizaciones en D3.js ([src/lib/charts.js](src/lib/charts.js)) e interfaz del panel estadístico ([src/pages/index.astro](src/pages/index.astro), [src/layouts/Base.astro](src/layouts/Base.astro)).
+* **Verificación del equipo:** Se validaron manualmente y mediante scripts en Node los conteos del corpus (`37,526` cuerdas, `587` fichas, `445` evaluables, `142` no evaluables, `13` redondas), los valores y colores oficiales de `QU1001`, el cálculo paso a paso sobre fichas concretas (ej. `QU0449 / KH0464`), la exclusión de cualquier CSV en `dist/` y la corrección de Benjamini-Hochberg.
+
+---
 
 ## Datos y licencia
-Datos: Open Khipu Repository 2.1.0 (`doi:10.5281/zenodo.18025748`), selección de Alejo Rojas, exportación de Anthony Cueva. Uso según bases §8.
-Código: MIT (ver `LICENSE`).
+
+* **Datos:** Open Khipu Repository 2.1.0 (`doi:10.5281/zenodo.18025748`), selección de Alejo Rojas y exportación de Anthony Cueva, usados únicamente dentro de la hackatón según la sección 8 de las bases.
+* **Código:** Licencia MIT (ver [LICENSE](LICENSE)).
 
 ## Equipo
-- Yoshio Cántaro Calderón
-- 121-rrg (GitHub)
+* Yoshio Cántaro Calderón
+* 121-rrg (GitHub)
