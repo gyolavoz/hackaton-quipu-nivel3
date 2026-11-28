@@ -1160,32 +1160,48 @@ import Base from "../layouts/Base.astro";
     }
 
     function exportResultsCsv() {
-      if (!state.filtered.length) return;
+      if (!state.filtered.length && !state.refItem) return;
       const ordered = [...state.filtered].sort(officialCompare);
+      const rowsToExport = [
+        ...(state.refItem ? [{ rank: "REF", item: state.refItem }] : []),
+        ...ordered.map((item, idx) => ({ rank: idx + 1, item })),
+      ];
       const nMezclas = Number($("p4-mezclas").value);
-      const traitCols = RASGOS_META.flatMap(m => [`${m.key}_pres`, `p_${m.key}`, `q_${m.key}`]);
+      const fechaISO = new Date().toISOString().slice(0, 10);
+      const traitLabels = {
+        bloques: "Bloques",
+        pares: "Pares_Grupo",
+        color: "Color_Grupo",
+        jerarquia: "Jerarquia",
+        sumasRep: "Sumas_Rep",
+        cierre: "Cierre_Fisico",
+      };
+      const traitCols = RASGOS_META.flatMap(m => {
+        const name = traitLabels[m.key] || m.key;
+        return [`${name}_Presente`, `${name}_p`, `${name}_q`];
+      });
       const headers = [
-        "rank_oficial", "codigo_qu", "codigo_kh", "alias", "provenance", "museum",
-        "cuerdas_total", "cuerdas_con_valor", "vacios_total", "grupos", "pct_redondos",
-        "n_presentes", "n_sig_q05", "puntaje_exploratorio", "desbalance_bloques",
-        ...traitCols, "n_mezclas", "seed",
+        "Ranking", "Codigo_QU", "Codigo_KH", "Alias", "Procedencia", "Museo",
+        "Cuerdas_Total", "Cuerdas_Con_Valor", "Cuerdas_Vacias", "Grupos", "Pct_Redondos",
+        "Rasgos_Presentes", "Rasgos_Sig_q05", "Puntaje_Exploratorio", "Desbalance_Bloques_Pct",
+        ...traitCols, "Mezclas", "Semilla",
       ];
       const lines = [headers.join(",")];
-      ordered.forEach((item, idx) => {
+      rowsToExport.forEach(({ rank, item }) => {
         const f = item.ficha;
         const ev = item.eval;
         const w = state.workerRes.get(f.codigo_kh);
         const traitVals = RASGOS_META.flatMap(m => [
-          ev.rasgos[m.key] ? 1 : 0,
+          ev.rasgos[m.key] ? "Si" : "No",
           w ? w[m.pKey].toFixed(6) : "",
-          w && w[m.qKey] !== null ? w[m.qKey].toFixed(6) : "",
+          w && w[m.qKey] !== null ? w[m.qKey].toFixed(6) : (f.esReferencia ? "N/A (Ref)" : ""),
         ]);
         lines.push([
-          idx + 1,
+          rank,
           f.codigo_qu,
-          f.codigo_kh,
+          f.esReferencia ? "QU1001-REF" : f.codigo_kh,
           f.alias || "",
-          f.provenance || "",
+          f.provenance || (f.esReferencia ? "Huanuco (1549)" : ""),
           f.museum || "",
           f.n,
           item.conValor,
@@ -1193,7 +1209,7 @@ import Base from "../layouts/Base.astro";
           f.grupos.length,
           (item.porcentaje * 100).toFixed(1),
           ev.nPresentes,
-          w ? w.nSig : "",
+          w ? (f.esReferencia ? "N/A (Ref)" : w.nSig) : "",
           ev.puntaje.toFixed(2),
           Number.isFinite(ev.bloques.desbalance) ? (ev.bloques.desbalance * 100).toFixed(2) : "",
           ...traitVals,
@@ -1205,7 +1221,7 @@ import Base from "../layouts/Base.astro";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "resultados_quipu_nivel3.csv";
+      a.download = `quipu_huanuco_nivel3_${nMezclas}mezclas_${fechaISO}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();

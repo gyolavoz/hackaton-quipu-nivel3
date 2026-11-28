@@ -1113,8 +1113,8 @@ export function renderRasgosQD3(container, workerItem, rasgosMeta, { tooltipEl =
 
   const cutoff = -Math.log10(0.05);
   const maxScore = Math.max(2.3, cutoff + 0.5, d3.max(rows, d => d.score) || 2.3);
-  const margin = { top: 20, right: 86, bottom: 32, left: 108 };
-  const width = 480;
+  const margin = { top: 22, right: 82, bottom: 32, left: 150 };
+  const width = 540;
   const height = 195;
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
@@ -1142,7 +1142,7 @@ export function renderRasgosQD3(container, workerItem, rasgosMeta, { tooltipEl =
 
   g.append("g")
     .call(d3.axisLeft(y))
-    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "10.5px").attr("fill", "#1C1917"));
+    .call(s => s.selectAll("text").attr("font-family", "var(--mono)").attr("font-size", "10px").attr("fill", "#1C1917"));
 
   // Zona de significancia (< 0.05) a la derecha del umbral
   const cutX = x(cutoff);
