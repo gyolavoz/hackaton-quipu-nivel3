@@ -13,7 +13,7 @@ import Base from "../layouts/Base.astro";
       <li><a href="/fichas"><b>Paso 2 · Revisión visual</b></a>: cada una de las 13 dibujada frente a Huánuco.</li>
       <li><a href="#paso34"><b>Paso 3 · Perfil de 6 rasgos</b></a>: bloques, pares, color, jerarquía, sumas repetidas y cierre.</li>
       <li><a href="#paso34"><b>Paso 4 · Prueba de mezclas</b></a>: cada quipu barajado 20,000 veces; un q por rasgo (q &lt; 0.05 = no es azar).</li>
-      <li><a href="#resultado"><b>Resultado</b></a>: top 5 para el arqueólogo y respuesta al Nivel 3.</li>
+      <li><a href="#resultado"><b>Resultado</b></a>: los 5 quipus con más rasgos que no son azar, recomendación para el arqueólogo y respuesta al Nivel 3.</li>
     </ol>
     <p class="nota">Páginas: <a href="/fichas">Huánuco frente a cada candidata</a> · <a href="/dashboard">Laboratorio en vivo (dashboard, carga el CSV oficial)</a></p>
   </section>
@@ -57,12 +57,21 @@ import Base from "../layouts/Base.astro";
   </section>
 
   <section>
-    <h2 id="resultado">Resultado · Top 5 para el arqueólogo</h2>
+    <h2 id="resultado">Resultado · Los 5 quipus con más rasgos que no son azar</h2>
+    <p class="nota"><b>Cómo leer esta tabla:</b> el orden (#1 a #5) lo da la regla oficial y cuenta <b>cuántos rasgos de cada quipu no son azar</b>:
+      mide qué tan ordenado a propósito está, <b>no cuánto se parece a Huánuco</b>. Eso último lo dice la columna “Parecido visual”, de la revisión del equipo.
+      Por eso el #1 tiene parecido bajo: es el quipu más ordenado, pero con otro patrón.</p>
     <table>
-      <thead><tr><th>#</th><th>Ficha</th><th>Rasgos que no son azar (q &lt; 0.05)</th><th>Parecido visual</th><th>Lectura</th></tr></thead>
+      <thead class="izq"><tr><th>#</th><th>Ficha</th><th>Rasgos que no son azar (q &lt; 0.05)</th><th>Parecido visual</th><th>Lectura</th></tr></thead>
       <tbody id="top5"></tbody>
     </table>
     <p class="nota">Quinto lugar disputado con KH0115 y KH0189 (mismo número de rasgos significativos y presentes).</p>
+    <h3>Recomendación para el arqueólogo</h3>
+    <ol>
+      <li><b>Empezar por KH0172</b>: parecido alto; grupos con la misma suma que no son azar y una lógica de registros paralelos, como Huánuco.</li>
+      <li><b>Seguir con KH0465 y KH0189</b>: parecido medio; pares de cuotas iguales como los de Huánuco (KH0465 está incompleto).</li>
+      <li><b>Estudiar juntos KH0449 y KH0277</b>: muy ordenados, con unidades de 1 y 0; probablemente otro tipo de registro, no el de Huánuco.</li>
+    </ol>
     <p class="conclusion">Respuesta al Nivel 3: ningún quipu reproduce la firma completa de Huánuco. Algunos comparten rasgos parciales que no son azar;
       KH0172 es la candidata más cercana a la lógica de Huánuco. Una correspondencia es real si sobrevive a las mezclas, la regla reconoce al modelo y la revisión humana la confirma.</p>
   </section>
@@ -97,7 +106,7 @@ import Base from "../layouts/Base.astro";
   h3{margin-top:1.5rem}
   #embudo td:nth-child(2){text-align:left}
   .embudo li{margin:6px 0;line-height:1.5}
-  #top5 td,#embudo td{text-align:left}
+  #top5 td,#embudo td,thead.izq th{text-align:left}
   .paso0 summary{cursor:pointer;color:#555;font-size:15px}
   .paso0[open] summary{margin-bottom:1rem}
 </style>
