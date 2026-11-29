@@ -19,7 +19,7 @@ import Base from "../layouts/Base.astro";
 <style is:global>
   .lead{font-size:1.05rem;line-height:1.5}
   .nota{color:#666;font-size:14px;line-height:1.5}
-  .aviso{background:#fff6e0;border:1px solid #e8c770;padding:8px 12px;border-radius:6px;font-size:14px}
+  .aviso{background:#eef7ee;border:1px solid #9cc79c;padding:8px 12px;border-radius:6px;font-size:14px}
   .card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:28px 0}
   .card h2{margin:0 0 4px;font-size:1.2rem}
   .tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
@@ -114,6 +114,7 @@ import Base from "../layouts/Base.astro";
         </table>
         <p class="notatxt"><b>Lectura combinada:</b> ${c.revision.lectura ?? ""}</p>
         <p class="notatxt"><b>Revisión visual:</b> ${c.revision.nota}</p>
+        ${c.revision.comentarioEquipo ? `<p class="notatxt"><b>Comentario del equipo:</b> ${c.revision.comentarioEquipo}</p>` : ""}
       </div>`;
     }).join("");
   }
