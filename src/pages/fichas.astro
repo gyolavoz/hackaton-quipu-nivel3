@@ -17,20 +17,77 @@ import Base from "../layouts/Base.astro";
 </Base>
 
 <style is:global>
-  .lead{font-size:1.05rem;line-height:1.5}
-  .nota{color:#666;font-size:14px;line-height:1.5}
-  .aviso{background:#eef7ee;border:1px solid #9cc79c;padding:8px 12px;border-radius:6px;font-size:14px}
-  .card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:28px 0}
-  .card h2{margin:0 0 4px;font-size:1.2rem}
-  .tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
-  .alto{background:#dff3e4;color:#1e6b34}.medio{background:#fff1d6;color:#8a5a00}.bajo{background:#eee;color:#555}
-  .scroll{overflow-x:auto;border:1px solid #eee;border-radius:6px;margin:8px 0;background:#fcfbf8}
-  .etq{font-size:13px;color:#555;margin:10px 0 0}
-  table.rasgos td,table.rasgos th{text-align:left}
-  .card .notatxt{line-height:1.5;font-size:15px}
-  .of{background:#e8eefc;color:#22408a}
-  .sig{color:#1e6b34;font-weight:700}.pres{color:#555}.aus{color:#aaa}
-  .concl{font-size:15px;font-weight:600;margin:6px 0 0}
+  .aviso {
+    background: var(--ok-soft);
+    border: 1px solid #b5d8c2;
+    color: #1c4c30;
+    padding: 0.7rem 0.95rem;
+    border-radius: 8px;
+    font-size: 13.5px;
+    margin: 0.9rem 0;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.35rem;
+    margin: 1.35rem 0;
+    box-shadow: 0 1px 3px rgba(28, 25, 23, 0.04);
+  }
+  .card h2 {
+    margin: 0 0 0.45rem;
+    font-size: 1.3rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.65rem;
+    border-radius: 999px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .alto { background: var(--ok-soft); color: var(--ok); }
+  .medio { background: var(--warn-soft); color: var(--warn); }
+  .bajo { background: var(--surface); color: var(--muted); }
+  .of { background: #e8eef8; color: #264573; }
+  .scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 0.45rem 0 0.75rem;
+    background: #fcfaf4;
+  }
+  .etq {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0.75rem 0 0;
+  }
+  table.rasgos td, table.rasgos th { text-align: left; }
+  .card .notatxt {
+    line-height: 1.6;
+    font-size: 14.5px;
+    margin: 0.45rem 0;
+  }
+  .sig { color: var(--ok); font-weight: 700; }
+  .pres { color: var(--ink); font-weight: 500; }
+  .aus { color: #a19687; }
+  .concl {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--accent);
+    margin: 0.35rem 0 0.65rem;
+  }
+  @media (max-width: 720px) {
+    .card { padding: 0.95rem 0.9rem; }
+  }
 </style>
 
 <script>
@@ -108,10 +165,12 @@ import Base from "../layouts/Base.astro";
         <div class="scroll">${svgH}</div>
         <p class="etq">Candidata: ${c.codigo_kh} · ${r.cuerdas} cuerdas · ${r.grupos} grupos · ${Math.round(c.porcentajeRedondos * 100)} % redondos</p>
         <div class="scroll">${dibujar(c.cuerdas)}</div>
-        <table class="rasgos">
-          <thead><tr><th>Rasgo de la regla oficial</th><th>Huánuco</th><th>${c.codigo_kh} (${o.nMezclas.toLocaleString("es-PE")} mezclas)</th></tr></thead>
-          <tbody>${filas}</tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="rasgos">
+            <thead><tr><th>Rasgo de la regla oficial</th><th>Huánuco</th><th>${c.codigo_kh} (${o.nMezclas.toLocaleString("es-PE")} mezclas)</th></tr></thead>
+            <tbody>${filas}</tbody>
+          </table>
+        </div>
         <p class="notatxt"><b>Lectura combinada:</b> ${c.revision.lectura ?? ""}</p>
         <p class="notatxt"><b>Revisión visual:</b> ${c.revision.nota}</p>
         ${c.revision.comentarioEquipo ? `<p class="notatxt"><b>Comentario del equipo:</b> ${c.revision.comentarioEquipo}</p>` : ""}
