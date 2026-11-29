@@ -29,5 +29,6 @@
 Los umbrales de b y c son una decisión del equipo, no de una fuente; por eso se muestra la tabla de sensibilidad. Al citar el resultado: "13 de 445 fichas evaluables" o "13 de 587 fichas del corpus".
 
 
-### Publicación
+### Publicación y enriquecimiento visual opcional
 - Paso 2: se publican en la demo las cuerdas (posición, grupo, color, valor) solo de las 13 fichas que pasan el paso 1, tras consultarlo con la organización. Huánuco se dibuja solo con cuerdas de nivel 1, como el corpus.
+- Open Quipu *Medium* (opcional en `/dashboard`): `medium_cords.csv` y `medium_quipus.csv` pueden cargarse localmente o en el navegador junto al CSV oficial únicamente para dibujar ramas subsidiarias (niveles 2 y 3) y mostrar procedencia, museo y fotos de referencia en un visor flotante, sin alterar en ningún caso las estadísticas ni el ranking calculados sobre nivel 1.
