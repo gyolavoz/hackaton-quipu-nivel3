@@ -5,28 +5,21 @@ import Base from "../layouts/Base.astro";
   <h1>¿Regularidad o coincidencia?</h1>
   <p class="lead">Hackatón Global del Quipu 2026 · Pregunta principal: <b>Nivel 3</b> · Secundaria: Nivel 2.
     Buscamos en el corpus quipus con la forma del quipu de Huánuco y probamos si esa forma es intencional o fruto del azar.</p>
-  <p class="nota">Páginas: <a href="/fichas">Paso 2 · Huánuco frente a cada candidata</a> · <a href="/dashboard">Laboratorio en vivo (dashboard, carga el CSV oficial)</a></p>
 
   <section>
-    <h2>Prueba básica (v0): dos bloques con sumas parecidas</h2>
-    <p class="nota">Regla: ¿se puede partir la ficha en dos bloques de cuerdas seguidas cuyas sumas difieran poco, como Huánuco (2,000 / 1,880)?
-      Luego se mezclan las cuerdas al azar miles de veces para ver si el parecido aparece igual de seguido.</p>
-    <p id="resumen">Cargando…</p>
-    <label>Umbral regla ingenua (desbalance &lt; <span id="tv">2</span>%)
-      <input id="tol" type="range" min="0.5" max="10" step="0.5" value="2" />
-    </label>
-    <p id="ingenuo"></p>
-    <canvas id="hist" width="900" height="220"></canvas>
-    <p class="nota">Barras: distribución en las mezclas al azar. Línea roja: valor real de la ficha. Haz clic en una fila para verla.</p>
-    <table>
-      <thead><tr><th>Ficha</th><th>n</th><th>Completitud</th><th>A</th><th>B</th><th>Desbalance</th><th>p</th><th>q (BH)</th></tr></thead>
-      <tbody id="tb"></tbody>
-    </table>
-    <p class="conclusion">Conclusión: que dos bloques sumen parecido, por sí solo, es coincidencia aritmética. Por eso la firma tiene que ser más estricta.</p>
+    <h2>El embudo</h2>
+    <ol class="embudo">
+      <li><a href="#paso1"><b>Paso 1 · Números redondos</b></a>: 587 fichas → 445 evaluables → <b>13</b> quipus de planificación, como Huánuco.</li>
+      <li><a href="/fichas"><b>Paso 2 · Revisión visual</b></a>: cada una de las 13 dibujada frente a Huánuco.</li>
+      <li><a href="#paso34"><b>Paso 3 · Perfil de 6 rasgos</b></a>: bloques, pares, color, jerarquía, sumas repetidas y cierre.</li>
+      <li><a href="#paso34"><b>Paso 4 · Prueba de mezclas</b></a>: cada quipu barajado 20,000 veces; un q por rasgo (q &lt; 0.05 = no es azar).</li>
+      <li><a href="#resultado"><b>Resultado</b></a>: top 5 para el arqueólogo y respuesta al Nivel 3.</li>
+    </ol>
+    <p class="nota">Páginas: <a href="/fichas">Huánuco frente a cada candidata</a> · <a href="/dashboard">Laboratorio en vivo (dashboard, carga el CSV oficial)</a></p>
   </section>
 
   <section>
-    <h2>Paso 1 del embudo: quipus de números redondos</h2>
+    <h2 id="paso1">Paso 1 · Quipus de números redondos</h2>
     <p class="nota">Huánuco es un quipu de planificación: el 96 % de sus valores son múltiplos de 10 (cuotas como 400, 150, 40, 500; la única excepción es el 68 del tambo, fuera de la suma).
       La mayoría de los quipus registran números irregulares, típicos de un conteo. Variable usada: solo <code>valor</code>; los vacíos no cuentan como cero.</p>
     <h3>Embudo</h3>
@@ -46,17 +39,67 @@ import Base from "../layouts/Base.astro";
       <thead><tr><th>Ficha</th><th>Cuerdas</th><th>Con valor</th><th>Redondos</th><th>% redondos</th></tr></thead>
       <tbody id="pasan"></tbody>
     </table>
-    <p class="nota">Paso 2: <a href="/fichas">ver cada una de estas fichas dibujada frente a Huánuco</a>, con sus rasgos y la nota de revisión.</p>
+  </section>
+
+  <section>
+    <h2 id="paso2">Paso 2 · Revisión visual frente a Huánuco</h2>
+    <p class="nota">Las 13 fichas se dibujan debajo de Huánuco con la misma lógica (cuerdas en orden, grupos y suma de cada grupo).
+      La estadística dice qué rasgos no son azar; la mirada del equipo dice si ese orden se parece al de Huánuco por las razones correctas.</p>
+    <p><a href="/fichas"><b>Ver las 13 fichas frente a Huánuco →</b></a></p>
+  </section>
+
+  <section>
+    <h2 id="paso34">Pasos 3 y 4 · Perfil de 6 rasgos y prueba de mezclas</h2>
+    <p class="nota">Regla oficial congelada el 28 de noviembre a las 10:08, antes de la corrida final. Cada rasgo se prueba por separado:
+      barajamos las cuerdas de cada quipu 20,000 veces (manteniendo sus grupos) y medimos cuántas mezclas igualan al quipu real.
+      Corrección por comparaciones múltiples (Benjamini-Hochberg). <b>Prueba de cordura:</b> la regla reconoce al propio Huánuco (cumple 5 de 6 rasgos).</p>
+    <p class="nota"><b>Hallazgo clave:</b> “dos bloques equilibrados”, el rasgo más conocido de Huánuco, <b>no es significativo en ninguna ficha</b>: aparece también por azar.</p>
+  </section>
+
+  <section>
+    <h2 id="resultado">Resultado · Top 5 para el arqueólogo</h2>
+    <table>
+      <thead><tr><th>#</th><th>Ficha</th><th>Rasgos que no son azar (q &lt; 0.05)</th><th>Parecido visual</th><th>Lectura</th></tr></thead>
+      <tbody id="top5"></tbody>
+    </table>
+    <p class="nota">Quinto lugar disputado con KH0115 y KH0189 (mismo número de rasgos significativos y presentes).</p>
+    <p class="conclusion">Respuesta al Nivel 3: ningún quipu reproduce la firma completa de Huánuco. Algunos comparten rasgos parciales que no son azar;
+      KH0172 es la candidata más cercana a la lógica de Huánuco. Una correspondencia es real si sobrevive a las mezclas, la regla reconoce al modelo y la revisión humana la confirma.</p>
+  </section>
+
+  <section>
+    <details class="paso0">
+      <summary>Paso 0 · Punto de partida: la prueba básica de “dos mitades parecidas” (58 → 0)</summary>
+    <p class="nota">Regla: ¿se puede partir la ficha en dos bloques de cuerdas seguidas cuyas sumas difieran poco, como Huánuco (2,000 / 1,880)?
+      Luego se mezclan las cuerdas al azar miles de veces para ver si el parecido aparece igual de seguido.</p>
+    <p id="resumen">Cargando…</p>
+    <label>Umbral regla ingenua (desbalance &lt; <span id="tv">2</span>%)
+      <input id="tol" type="range" min="0.5" max="10" step="0.5" value="2" />
+    </label>
+    <p id="ingenuo"></p>
+    <canvas id="hist" width="900" height="220"></canvas>
+    <p class="nota">Barras: distribución en las mezclas al azar. Línea roja: valor real de la ficha. Haz clic en una fila para verla.</p>
+    <table>
+      <thead><tr><th>Ficha</th><th>n</th><th>Completitud</th><th>A</th><th>B</th><th>Desbalance</th><th>p</th><th>q (BH)</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <p class="conclusion">Conclusión: que dos bloques sumen parecido, por sí solo, es coincidencia aritmética. Por eso la firma tiene que ser más estricta.</p>
+
+    </details>
   </section>
 </Base>
 
-<style>
+<style is:global>
   .lead{font-size:1.05rem;line-height:1.5}
   section{margin-top:2.5rem}
   .nota{color:#666;font-size:14px;line-height:1.5}
   .conclusion{font-weight:600;margin-top:1rem}
   h3{margin-top:1.5rem}
   #embudo td:nth-child(2){text-align:left}
+  .embudo li{margin:6px 0;line-height:1.5}
+  #top5 td,#embudo td{text-align:left}
+  .paso0 summary{cursor:pointer;color:#555;font-size:15px}
+  .paso0[open] summary{margin-bottom:1rem}
 </style>
 
 <script>
@@ -118,5 +161,14 @@ import Base from "../layouts/Base.astro";
        <td class="${r.porcentaje === 1 ? "ok" : ""}">${Math.round(r.porcentaje * 1000) / 10} %</td></tr>`).join("");
   }
 
-  v0(); paso1();
+  async function top5() {
+    const d = await (await fetch("/fichas.json")).json();
+    $("top5").innerHTML = d.candidatas.slice(0, 5).map((c: any) => {
+      const sig = c.oficial.rasgos.filter((x: any) => x.sig).map((x: any) => x.label).join(", ") || "—";
+      return `<tr><td>${c.oficial.rank}</td><td>${c.codigo_qu} / ${c.codigo_kh}</td><td>${sig}</td>
+        <td>${c.revision.parecido}</td><td>${c.revision.conclusion ?? ""}</td></tr>`;
+    }).join("");
+  }
+
+  v0(); paso1(); top5();
 </script>
