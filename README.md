@@ -85,7 +85,7 @@ Página `/fichas` de la demo: las 13 fichas dibujadas debajo de Huánuco y **ord
 - **Estadística:** los 6 rasgos de la regla oficial (presente, significativo y q) frente a Huánuco.
 - **Revisión visual:** si ese orden se parece al de Huánuco por las razones correctas, con una conclusión corta.
 
-Las notas (`notas/revision-paso2.json`) fueron **redactadas con asistencia de IA y validadas por el equipo** (Yoshio y Ronald, 29 nov), con un comentario del equipo por ficha. Parecido visual validado: **alto** KH0172; **medio** KH0465, KH0189, KH0387, KH0402; **bajo** el resto. Publicar las cuerdas de estas 13 fichas fue consultado con la organización (sábado 28); no se publica el resto del corpus.
+Las notas están en `notas/revision-paso2.json`, con un comentario del equipo por ficha. Parecido visual: **alto** KH0172; **medio** KH0465, KH0189, KH0387, KH0402; **bajo** el resto. Publicar las cuerdas de estas 13 fichas fue consultado con la organización (sábado 28); no se publica el resto del corpus.
 
 **Por qué importan las dos lecturas:** la prueba de mezclas detecta orden intencional, pero no dice si es el orden de Huánuco. Ejemplos:
 - **KH0449** (#1 oficial) tiene pares y color significativos, pero sus valores solo usan dígitos 1 y 0 y no muestran dos bloques: es orden real de otro tipo de registro.
